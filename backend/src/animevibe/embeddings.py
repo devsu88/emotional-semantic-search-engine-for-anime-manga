@@ -15,6 +15,8 @@ from dataclasses import dataclass, replace
 from typing import Literal, Protocol
 
 import httpx2
+import numpy as np
+import numpy.typing as npt
 import openai
 
 from animevibe.catalog.models import Title
@@ -32,6 +34,8 @@ QUERY_CACHE_SIZE = 256
 HASHING_DIMENSIONS = 512
 
 InputType = Literal["document", "query"]
+Vectors = npt.NDArray[np.float32]
+"""One embedding per row, float32: a full ingest would need about 1 GB as Python floats."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -110,7 +114,7 @@ def template_version(model: str) -> str:
 
 @dataclass(frozen=True, slots=True)
 class EmbedResult:
-    vectors: list[list[float]]
+    vectors: Vectors
     tokens: int = 0
     cost: float | None = None
     """USD as reported by OpenRouter; None when the response did not say."""
@@ -187,10 +191,13 @@ class _BaseEmbedder:
         except ExceptionGroup as failed:
             raise failed.exceptions[0] from None
         results = [task.result() for task in tasks]
-        vectors = [vector for result in results for vector in result.vectors]
+        if not results:
+            return EmbedResult(vectors=np.empty((0, 0), dtype=np.float32))
+        if len({result.vectors.shape[1] for result in results}) != 1:
+            raise UpstreamError from ValueError("batches returned vectors of different sizes")
         costs = [result.cost for result in results if result.cost is not None]
         return EmbedResult(
-            vectors=vectors,
+            vectors=np.concatenate([result.vectors for result in results]),
             tokens=sum(result.tokens for result in results),
             cost=math.fsum(costs) if costs else None,
         )
@@ -246,11 +253,13 @@ class OpenRouterEmbedder(_BaseEmbedder):
             raise UpstreamError from exc
 
         data = sorted(response.data or [], key=lambda item: item.index)
-        vectors = [list(item.embedding) for item in data]
-        sizes = {len(vector) for vector in vectors}
-        if len(vectors) != len(texts) or len(sizes) != 1 or 0 in sizes:
-            msg = f"{len(vectors)} vectors of sizes {sorted(sizes)} for {len(texts)} inputs"
+        sizes = {len(item.embedding) for item in data}
+        if len(data) != len(texts) or len(sizes) != 1 or 0 in sizes:
+            msg = f"{len(data)} vectors of sizes {sorted(sizes)} for {len(texts)} inputs"
             raise UpstreamError from ValueError(msg)
+        vectors = np.asarray([item.embedding for item in data], dtype=np.float32)
+        if not np.isfinite(vectors).all():
+            raise UpstreamError from ValueError("embeddings response holds non-finite values")
         usage = response.usage
         cost = (usage.model_extra or {}).get("cost") if usage is not None else None
         return EmbedResult(
@@ -296,7 +305,8 @@ class HashingEmbedder(_BaseEmbedder):
 
     async def _embed(self, texts: list[str], input_type: InputType) -> EmbedResult:
         tokens = sum(len(_TOKEN.findall(text)) for text in texts)
-        return EmbedResult(vectors=[hash_vector(text) for text in texts], tokens=tokens, cost=0.0)
+        vectors = np.asarray([hash_vector(text) for text in texts], dtype=np.float32)
+        return EmbedResult(vectors=vectors, tokens=tokens, cost=0.0)
 
 
 def make_embedder(settings: Settings, *, max_retries: int) -> Embedder:

@@ -13,6 +13,7 @@ dependencies = [
     "chromadb>=1.5.9",
     "structlog>=26.1.0",
     "httpx2>=2.18.1",
+    "numpy>=2.5.5",
 ]
 
 [project.scripts]

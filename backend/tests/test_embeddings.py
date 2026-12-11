@@ -10,6 +10,7 @@ import math
 from typing import Any
 
 import httpx2
+import numpy as np
 import pytest
 
 from animevibe import embeddings
@@ -151,9 +152,10 @@ async def test_documents_go_in_batches_in_order() -> None:
         docs(130), progress=lambda done, total: seen.append((done, total))
     )
     assert [len(body["input"]) for body in fake.bodies] == [64, 64, 2]
-    assert len(result.vectors) == 130
+    assert result.vectors.shape == (130, 4)
+    assert result.vectors.dtype == np.float32
     # Each fake vector starts with the input's index in its batch: order survives the reordered response.
-    assert [vector[0] for vector in result.vectors] == [float(i % 64) for i in range(130)]
+    assert result.vectors[:, 0].tolist() == [float(i % 64) for i in range(130)]
     assert result.tokens == 3 * 130
     assert result.cost == pytest.approx(3 * 0.0001)
     assert seen[-1] == (130, 130)
@@ -171,7 +173,7 @@ async def test_transient_errors_are_retried(status: int) -> None:
     fake = FakeOpenRouter(httpx2.Response(status, headers=FAST_RETRY, json={"error": {"message": "busy"}}))
     result = await embedder_for(fake).embed_query("q")
     assert len(fake.bodies) == 2
-    assert len(result.vectors) == 1
+    assert result.vectors.shape == (1, 4)
 
 
 async def test_rate_limit_after_retries_passes_retry_after_on() -> None:
@@ -218,13 +220,19 @@ async def test_timeouts_become_upstream_error() -> None:
         {"object": "list", "data": [], "usage": {"prompt_tokens": 1, "total_tokens": 1}},
         {
             "object": "list",
+            "data": [{"index": 0, "embedding": [1.0, float("nan")]}, {"index": 1, "embedding": [1.0, 2.0]}],
+            "usage": {"prompt_tokens": 1, "total_tokens": 1},
+        },
+        {
+            "object": "list",
             "data": [{"index": 0, "embedding": [1.0, 2.0]}, {"index": 1, "embedding": [1.0]}],
             "usage": {"prompt_tokens": 1, "total_tokens": 1},
         },
     ],
 )
 async def test_malformed_responses_are_rejected(body: dict[str, Any]) -> None:
-    fake = FakeOpenRouter(httpx2.Response(200, json=body))
+    content = json.dumps(body).encode()  # allows NaN, as a broken provider might send
+    fake = FakeOpenRouter(httpx2.Response(200, content=content, headers={"content-type": "application/json"}))
     with pytest.raises(UpstreamError):
         await embedder_for(fake).embed_documents(docs(2))
 
@@ -249,7 +257,7 @@ async def test_repeated_queries_come_from_the_cache() -> None:
     again = await embedder.embed_query("a cozy show")
     other = await embedder.embed_query("a dark show")
     assert len(fake.bodies) == 2
-    assert again.vectors == first.vectors
+    assert np.array_equal(again.vectors, first.vectors)
     assert (again.cached, again.tokens, again.cost) == (True, 0, 0.0)
     assert not other.cached
     assert embedder.query_cache.size == embeddings.QUERY_CACHE_SIZE
@@ -257,10 +265,11 @@ async def test_repeated_queries_come_from_the_cache() -> None:
 
 def test_lru_evicts_the_least_recently_used() -> None:
     cache = embeddings._LRU(2)
-    cache.put("a", EmbedResult([[1.0]]))
-    cache.put("b", EmbedResult([[2.0]]))
+    one = np.ones((1, 1), dtype=np.float32)
+    cache.put("a", EmbedResult(one))
+    cache.put("b", EmbedResult(one))
     assert cache.get("a") is not None
-    cache.put("c", EmbedResult([[3.0]]))
+    cache.put("c", EmbedResult(one))
     assert cache.get("b") is None
     assert cache.get("a") is not None
     assert len(cache) == 2
@@ -287,7 +296,7 @@ def test_hashing_similarity_follows_shared_words() -> None:
 
 async def test_hashing_embedder_costs_nothing() -> None:
     result = await HashingEmbedder().embed_documents(docs(3))
-    assert (len(result.vectors), result.cost) == (3, 0.0)
+    assert (result.vectors.shape, result.cost) == ((3, 512), 0.0)
 
 
 def test_unknown_models_need_a_template() -> None:

@@ -11,7 +11,7 @@ ifneq ($(wildcard $(NVM_NODE_BIN)/node),)
 export PATH := $(NVM_NODE_BIN):$(PATH)
 endif
 
-.PHONY: help setup node-ok lint format typecheck test build types types-check check
+.PHONY: help setup node-ok lint format typecheck test build types types-check check ingest
 
 help: ## List the targets
 	@grep -E '^[a-z-]+:.*## ' Makefile | awk 'BEGIN {FS = ":.*## "} {printf "  %-12s %s\n", $$1, $$2}'
@@ -58,3 +58,6 @@ types-check: node-ok ## Fail if the committed API types are stale
 	fi
 
 check: lint typecheck test types-check build ## Everything CI runs: offline, no key needed
+
+ingest: ## Download the dataset and build the search index (needs the key; ARGS="--limit 50" etc.)
+	cd backend && uv run animevibe-ingest $(ARGS)

@@ -327,3 +327,11 @@ frontend/tests/ (Vitest)  frontend/e2e/ (Playwright + axe)
 - **`httpx2` is a direct dependency.** The embeddings client accepts an `httpx2.AsyncClient`, which the tests use to put an in-process transport in place of OpenRouter. It was already installed through openai and pydantic-ai.
 - **Offline model names.** Offline mode reports its models as `offline/feature-hashing` and `offline/scripted` (constants in `config.py`), so the manifest and `/api/meta` never claim a real model.
 - **Async tests** use the anyio pytest plugin, which arrives with the dependencies, instead of adding pytest-asyncio.
+
+### Step 4 (2026-12-11)
+- **Vectors are float32 arrays.** The embedders return numpy arrays, so `numpy` is now a direct dependency. A full ingest kept as Python floats would hold about 1 GB at 3,072 dimensions; as float32 it is 93 MB.
+- **Full-size check without credits.** An offline build from the real Kaggle files with the hashing embedder took 47 s with a 362 MB peak and 78 MB on disk. It gave the §3.2 counts, and a filtered query for 100 returned only matching titles.
+- **Command line.** `--limit N` keeps the N most popular titles. `--offline` requires `--index-dir`, so a fixture build can never replace `data/index`. `make ingest ARGS="…"` passes options through.
+- **The manifest carries the catalog summary**: genres with counts, year range, review counts and skipped rows by reason. `/api/meta` reads it without scanning the index.
+- **Mood prototypes arrive in this step**, in `moods.py`, because the ingest embeds them. Classification comes in step 5.
+- **Tests never read `backend/.env`**: an autouse fixture removes the env file from the settings, so a real key on the machine cannot reach a test.
