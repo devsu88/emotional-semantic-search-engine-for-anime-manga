@@ -34,7 +34,9 @@ from animevibe.moods import MOODS_VERSION, PROTOTYPES
 
 DATASET_HANDLE = "marlesson/myanimelist-dataset-animes-profiles-reviews"
 DATASET_VERSION = "1"
+DATASET_SNAPSHOT = "MyAnimeList, 2020"
 FIXTURES_DATASET = "fixtures (invented)"
+FIXTURES_SNAPSHOT = "Invented catalog (offline mode)"
 _CHUNK = 1 << 20
 
 
@@ -43,6 +45,8 @@ class Source:
     directory: Path
     dataset: str
     version: str
+    snapshot: str
+    """What the UI says the catalog is, e.g. "MyAnimeList, 2020"."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -59,11 +63,14 @@ def download(kaggle_dir: Path) -> Source:
     handle = f"{DATASET_HANDLE}/versions/{DATASET_VERSION}"
     for name in (ANIMES_FILE, REVIEWS_FILE):
         kagglehub.dataset_download(handle, path=name, output_dir=str(kaggle_dir))
-    return Source(directory=kaggle_dir, dataset=DATASET_HANDLE, version=DATASET_VERSION)
+    return Source(
+        directory=kaggle_dir, dataset=DATASET_HANDLE, version=DATASET_VERSION, snapshot=DATASET_SNAPSHOT
+    )
 
 
-def fixtures_source(settings: Settings) -> Source:
-    return Source(directory=settings.fixtures_dir, dataset=FIXTURES_DATASET, version="1")
+def fixtures_source(directory: Path) -> Source:
+    """The invented catalog of tests and offline mode."""
+    return Source(directory=directory, dataset=FIXTURES_DATASET, version="1", snapshot=FIXTURES_SNAPSHOT)
 
 
 def sha256_file(path: Path) -> str:
@@ -158,6 +165,7 @@ async def build_index(
         created_at=datetime.now(UTC),
         dataset=source.dataset,
         dataset_version=source.version,
+        snapshot=source.snapshot,
         files=files,
         embedding_model=embedder.model,
         template_version=embeddings.template_version(embedder.model),
@@ -218,10 +226,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     embedder = embeddings.make_embedder(settings, max_retries=embeddings.INGEST_RETRIES)
     index_dir: Path = args.index_dir or settings.index_dir
 
-    try:
-        source = fixtures_source(settings) if args.offline else download(settings.data_dir / "kaggle")
-        outcome = asyncio.run(
-            build_index(
+    async def run(source: Source) -> BuildOutcome:
+        try:
+            return await build_index(
                 source=source,
                 index_dir=index_dir,
                 embedder=embedder,
@@ -230,7 +237,14 @@ def main(argv: Sequence[str] | None = None) -> int:
                 swap=not args.no_swap,
                 report=report,
             )
+        finally:
+            await embedder.aclose()
+
+    try:
+        source = (
+            fixtures_source(settings.fixtures_dir) if args.offline else download(settings.data_dir / "kaggle")
         )
+        outcome = asyncio.run(run(source))
     except AppError as exc:
         report(f"ingest failed, the current index is unchanged: {exc.message}")
         return 1

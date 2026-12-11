@@ -1,12 +1,22 @@
-"""The FastAPI app: JSON API under /api and the built frontend at /."""
+"""The FastAPI app: the JSON API under /api and the built frontend at /."""
+
+import sys
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.routing import APIRoute
 from fastapi.staticfiles import StaticFiles
+from pydantic import ValidationError
 
 from animevibe import __version__
+from animevibe.api import services
+from animevibe.api.errors import install_error_handlers
+from animevibe.api.middleware import RequestMiddleware
 from animevibe.api.routes import router
 from animevibe.config import Settings
+from animevibe.embeddings import Embedder
+from animevibe.logging import configure_logging
 
 
 def _operation_id(route: APIRoute) -> str:
@@ -14,9 +24,30 @@ def _operation_id(route: APIRoute) -> str:
     return route.name
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
-    """Build the app. Run it with `uvicorn animevibe.api:create_app --factory`."""
-    settings = settings or Settings()
+def _load_settings() -> Settings:
+    try:
+        return Settings()
+    except ValidationError as exc:
+        reasons = "; ".join(error["msg"].removeprefix("Value error, ") for error in exc.errors())
+        sys.exit(f"animevibe cannot start: {reasons}")
+
+
+def create_app(settings: Settings | None = None, *, embedder: Embedder | None = None) -> FastAPI:
+    """Build the app. Run it with `uvicorn animevibe.api:create_app --factory`.
+
+    `embedder` replaces the configured one (tests use it to fake the provider).
+    """
+    settings = settings or _load_settings()
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
+        configure_logging(settings.log_level)
+        app.state.services = await services.start(settings, embedder)
+        try:
+            yield
+        finally:
+            await app.state.services.close()
+
     app = FastAPI(
         title="Vibe Search API",
         version=__version__,
@@ -25,8 +56,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         redoc_url=None,
         servers=[{"url": "/"}],
         generate_unique_id_function=_operation_id,
+        lifespan=lifespan,
     )
-    app.state.settings = settings
+    install_error_handlers(app)
+    app.add_middleware(RequestMiddleware)
     app.include_router(router)
     if settings.static_dir.is_dir():
         app.mount("/", StaticFiles(directory=settings.static_dir, html=True), name="static")

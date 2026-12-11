@@ -5,24 +5,287 @@ export type ClientOptions = {
 };
 
 /**
+ * ErrorDetail
+ */
+export type ErrorDetail = {
+    /**
+     * Code
+     */
+    code: 'validation' | 'conversation_limit' | 'not_found' | 'method_not_allowed' | 'index_missing' | 'index_model_mismatch' | 'upstream_rate_limited' | 'upstream_error' | 'internal';
+    /**
+     * Message
+     *
+     * Safe to show: it never repeats request text or provider details.
+     */
+    message: string;
+};
+
+/**
+ * ErrorResponse
+ */
+export type ErrorResponse = {
+    detail: ErrorDetail;
+};
+
+/**
+ * GenreCount
+ */
+export type GenreCount = {
+    /**
+     * Count
+     */
+    count: number;
+    /**
+     * Name
+     */
+    name: string;
+};
+
+/**
  * IndexInfo
  */
 export type IndexInfo = {
     /**
-     * Status
+     * Built At
      */
-    status: 'ready' | 'missing' | 'model_mismatch';
+    built_at: string | null;
+    /**
+     * Partial
+     *
+     * Built from the N most popular titles only (`make ingest ARGS="--limit N"`).
+     */
+    partial: boolean;
+    status: IndexStatus;
+};
+
+/**
+ * IndexStatus
+ */
+export type IndexStatus = 'ready' | 'missing' | 'model_mismatch';
+
+/**
+ * Limits
+ */
+export type Limits = {
+    /**
+     * Followups
+     */
+    followups: number;
+    /**
+     * Message
+     *
+     * Characters in a follow-up question.
+     */
+    message: number;
+    /**
+     * Query
+     *
+     * Characters after trimming: [min, max].
+     */
+    query: [
+        number,
+        number
+    ];
 };
 
 /**
  * MetaResponse
  */
 export type MetaResponse = {
+    /**
+     * Genres
+     *
+     * Most frequent first.
+     */
+    genres: Array<GenreCount>;
     index: IndexInfo;
+    limits: Limits;
+    models: Models;
+    /**
+     * Moods
+     */
+    moods: Array<'neutral' | 'melancholic' | 'epic' | 'romantic' | 'dark' | 'lighthearted' | 'cozy'>;
+    /**
+     * Snapshot
+     */
+    snapshot: string | null;
     /**
      * Titles
      */
     titles: number;
+    years: YearRange | null;
+};
+
+/**
+ * Models
+ */
+export type Models = {
+    /**
+     * Chat
+     */
+    chat: string;
+    /**
+     * Embedding
+     */
+    embedding: string;
+};
+
+/**
+ * SearchFilters
+ */
+export type SearchFilters = {
+    /**
+     * Genres
+     *
+     * A title must have all of them; each must be one of /api/meta's genres.
+     */
+    genres?: Array<string>;
+    /**
+     * Min Score
+     */
+    min_score?: number | null;
+    /**
+     * Year From
+     */
+    year_from?: number | null;
+    /**
+     * Year To
+     */
+    year_to?: number | null;
+};
+
+/**
+ * SearchRequest
+ */
+export type SearchRequest = {
+    filters?: SearchFilters;
+    /**
+     * Popularity
+     *
+     * -1 hidden gems, 0 ignore popularity, +1 mainstream.
+     */
+    popularity?: number;
+    /**
+     * Query
+     */
+    query: string;
+};
+
+/**
+ * SearchResponse
+ */
+export type SearchResponse = {
+    /**
+     * Mood
+     */
+    mood: 'neutral' | 'melancholic' | 'epic' | 'romantic' | 'dark' | 'lighthearted' | 'cozy';
+    /**
+     * Popularity
+     */
+    popularity: number;
+    /**
+     * Results
+     */
+    results: Array<SearchResult>;
+    timings_ms: Timings;
+};
+
+/**
+ * SearchResult
+ *
+ * One result as the browser gets it: an excerpt of the synopsis and no reviews.
+ */
+export type SearchResult = {
+    /**
+     * Combined
+     */
+    combined: number;
+    /**
+     * Episodes
+     */
+    episodes: number | null;
+    /**
+     * Genres
+     */
+    genres: Array<string>;
+    /**
+     * Image Url
+     */
+    image_url: string | null;
+    /**
+     * Popularity Rank
+     */
+    popularity_rank: number;
+    /**
+     * Rank
+     *
+     * Position in the results, from 1.
+     */
+    rank: number;
+    /**
+     * Score
+     */
+    score: number | null;
+    /**
+     * Similarity
+     */
+    similarity: number;
+    /**
+     * Synopsis
+     */
+    synopsis: string;
+    /**
+     * Title
+     */
+    title: string;
+    /**
+     * Uid
+     */
+    uid: number;
+    /**
+     * Url
+     */
+    url: string;
+    /**
+     * Year
+     */
+    year: number | null;
+};
+
+/**
+ * Timings
+ */
+export type Timings = {
+    /**
+     * Embed
+     */
+    embed: number;
+    /**
+     * Query
+     */
+    query: number;
+    /**
+     * Rank
+     */
+    rank: number;
+    /**
+     * Total
+     */
+    total: number;
+};
+
+/**
+ * YearRange
+ */
+export type YearRange = {
+    /**
+     * Max
+     */
+    max: number;
+    /**
+     * Min
+     */
+    min: number;
 };
 
 export type GetMetaData = {
@@ -40,3 +303,36 @@ export type GetMetaResponses = {
 };
 
 export type GetMetaResponse = GetMetaResponses[keyof GetMetaResponses];
+
+export type SearchTitlesData = {
+    body: SearchRequest;
+    path?: never;
+    query?: never;
+    url: '/api/search';
+};
+
+export type SearchTitlesErrors = {
+    /**
+     * Invalid request (`validation`, `conversation_limit`)
+     */
+    422: ErrorResponse;
+    /**
+     * The model provider failed (`upstream_error`)
+     */
+    502: ErrorResponse;
+    /**
+     * No usable index, or the provider is rate limited (`index_missing`, `index_model_mismatch`, `upstream_rate_limited`)
+     */
+    503: ErrorResponse;
+};
+
+export type SearchTitlesError = SearchTitlesErrors[keyof SearchTitlesErrors];
+
+export type SearchTitlesResponses = {
+    /**
+     * Successful Response
+     */
+    200: SearchResponse;
+};
+
+export type SearchTitlesResponse = SearchTitlesResponses[keyof SearchTitlesResponses];

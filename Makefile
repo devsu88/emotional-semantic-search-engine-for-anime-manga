@@ -11,7 +11,9 @@ ifneq ($(wildcard $(NVM_NODE_BIN)/node),)
 export PATH := $(NVM_NODE_BIN):$(PATH)
 endif
 
-.PHONY: help setup node-ok lint format typecheck test build types types-check check ingest
+PORT ?= 8000
+
+.PHONY: help setup node-ok lint format typecheck test build types types-check check ingest serve run
 
 help: ## List the targets
 	@grep -E '^[a-z-]+:.*## ' Makefile | awk 'BEGIN {FS = ":.*## "} {printf "  %-12s %s\n", $$1, $$2}'
@@ -61,3 +63,9 @@ check: lint typecheck test types-check build ## Everything CI runs: offline, no 
 
 ingest: ## Download the dataset and build the search index (needs the key; ARGS="--limit 50" etc.)
 	cd backend && uv run animevibe-ingest $(ARGS)
+
+serve: ## Start the server on 127.0.0.1:$(PORT) with the last frontend build (ANIMEVIBE_OFFLINE=1: no key)
+	cd backend && uv run uvicorn animevibe.api:create_app --factory --host 127.0.0.1 --port $(PORT) --no-access-log
+
+run: build ## Build the frontend, then serve the app on http://127.0.0.1:$(PORT)
+	@$(MAKE) --no-print-directory serve

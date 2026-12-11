@@ -1,39 +1,503 @@
 {
   "components": {
     "schemas": {
-      "IndexInfo": {
+      "ErrorDetail": {
         "properties": {
-          "status": {
+          "code": {
             "enum": [
-              "ready",
-              "missing",
-              "model_mismatch"
+              "validation",
+              "conversation_limit",
+              "not_found",
+              "method_not_allowed",
+              "index_missing",
+              "index_model_mismatch",
+              "upstream_rate_limited",
+              "upstream_error",
+              "internal"
             ],
-            "title": "Status",
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "description": "Safe to show: it never repeats request text or provider details.",
+            "title": "Message",
             "type": "string"
           }
         },
         "required": [
-          "status"
+          "code",
+          "message"
+        ],
+        "title": "ErrorDetail",
+        "type": "object"
+      },
+      "ErrorResponse": {
+        "properties": {
+          "detail": {
+            "$ref": "#/components/schemas/ErrorDetail"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "ErrorResponse",
+        "type": "object"
+      },
+      "GenreCount": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "count"
+        ],
+        "title": "GenreCount",
+        "type": "object"
+      },
+      "IndexInfo": {
+        "properties": {
+          "built_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Built At"
+          },
+          "partial": {
+            "description": "Built from the N most popular titles only (`make ingest ARGS=\"--limit N\"`).",
+            "title": "Partial",
+            "type": "boolean"
+          },
+          "status": {
+            "$ref": "#/components/schemas/IndexStatus"
+          }
+        },
+        "required": [
+          "status",
+          "built_at",
+          "partial"
         ],
         "title": "IndexInfo",
         "type": "object"
       },
+      "IndexStatus": {
+        "enum": [
+          "ready",
+          "missing",
+          "model_mismatch"
+        ],
+        "title": "IndexStatus",
+        "type": "string"
+      },
+      "Limits": {
+        "properties": {
+          "followups": {
+            "title": "Followups",
+            "type": "integer"
+          },
+          "message": {
+            "description": "Characters in a follow-up question.",
+            "title": "Message",
+            "type": "integer"
+          },
+          "query": {
+            "description": "Characters after trimming: [min, max].",
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "title": "Query",
+            "type": "array"
+          }
+        },
+        "required": [
+          "query",
+          "followups",
+          "message"
+        ],
+        "title": "Limits",
+        "type": "object"
+      },
       "MetaResponse": {
         "properties": {
+          "genres": {
+            "description": "Most frequent first.",
+            "items": {
+              "$ref": "#/components/schemas/GenreCount"
+            },
+            "title": "Genres",
+            "type": "array"
+          },
           "index": {
             "$ref": "#/components/schemas/IndexInfo"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/Limits"
+          },
+          "models": {
+            "$ref": "#/components/schemas/Models"
+          },
+          "moods": {
+            "items": {
+              "enum": [
+                "neutral",
+                "melancholic",
+                "epic",
+                "romantic",
+                "dark",
+                "lighthearted",
+                "cozy"
+              ],
+              "type": "string"
+            },
+            "title": "Moods",
+            "type": "array"
+          },
+          "snapshot": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snapshot"
           },
           "titles": {
             "title": "Titles",
             "type": "integer"
+          },
+          "years": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/YearRange"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
           "titles",
+          "snapshot",
+          "genres",
+          "years",
+          "moods",
+          "limits",
+          "models",
           "index"
         ],
         "title": "MetaResponse",
+        "type": "object"
+      },
+      "Models": {
+        "properties": {
+          "chat": {
+            "title": "Chat",
+            "type": "string"
+          },
+          "embedding": {
+            "title": "Embedding",
+            "type": "string"
+          }
+        },
+        "required": [
+          "chat",
+          "embedding"
+        ],
+        "title": "Models",
+        "type": "object"
+      },
+      "SearchFilters": {
+        "additionalProperties": false,
+        "properties": {
+          "genres": {
+            "description": "A title must have all of them; each must be one of /api/meta's genres.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Genres",
+            "type": "array"
+          },
+          "min_score": {
+            "anyOf": [
+              {
+                "maximum": 10.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Score"
+          },
+          "year_from": {
+            "anyOf": [
+              {
+                "maximum": 2100.0,
+                "minimum": 1900.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year From"
+          },
+          "year_to": {
+            "anyOf": [
+              {
+                "maximum": 2100.0,
+                "minimum": 1900.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year To"
+          }
+        },
+        "title": "SearchFilters",
+        "type": "object"
+      },
+      "SearchRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "filters": {
+            "$ref": "#/components/schemas/SearchFilters"
+          },
+          "popularity": {
+            "default": 0.6,
+            "description": "-1 hidden gems, 0 ignore popularity, +1 mainstream.",
+            "maximum": 1.0,
+            "minimum": -1.0,
+            "title": "Popularity",
+            "type": "number"
+          },
+          "query": {
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Query",
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "title": "SearchRequest",
+        "type": "object"
+      },
+      "SearchResponse": {
+        "properties": {
+          "mood": {
+            "enum": [
+              "neutral",
+              "melancholic",
+              "epic",
+              "romantic",
+              "dark",
+              "lighthearted",
+              "cozy"
+            ],
+            "title": "Mood",
+            "type": "string"
+          },
+          "popularity": {
+            "title": "Popularity",
+            "type": "number"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/SearchResult"
+            },
+            "title": "Results",
+            "type": "array"
+          },
+          "timings_ms": {
+            "$ref": "#/components/schemas/Timings"
+          }
+        },
+        "required": [
+          "mood",
+          "popularity",
+          "results",
+          "timings_ms"
+        ],
+        "title": "SearchResponse",
+        "type": "object"
+      },
+      "SearchResult": {
+        "description": "One result as the browser gets it: an excerpt of the synopsis and no reviews.",
+        "properties": {
+          "combined": {
+            "title": "Combined",
+            "type": "number"
+          },
+          "episodes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Episodes"
+          },
+          "genres": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Genres",
+            "type": "array"
+          },
+          "image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Url"
+          },
+          "popularity_rank": {
+            "title": "Popularity Rank",
+            "type": "integer"
+          },
+          "rank": {
+            "description": "Position in the results, from 1.",
+            "title": "Rank",
+            "type": "integer"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "similarity": {
+            "title": "Similarity",
+            "type": "number"
+          },
+          "synopsis": {
+            "title": "Synopsis",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "uid": {
+            "title": "Uid",
+            "type": "integer"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Year"
+          }
+        },
+        "required": [
+          "uid",
+          "rank",
+          "title",
+          "year",
+          "episodes",
+          "score",
+          "popularity_rank",
+          "genres",
+          "synopsis",
+          "image_url",
+          "url",
+          "similarity",
+          "combined"
+        ],
+        "title": "SearchResult",
+        "type": "object"
+      },
+      "Timings": {
+        "properties": {
+          "embed": {
+            "title": "Embed",
+            "type": "integer"
+          },
+          "query": {
+            "title": "Query",
+            "type": "integer"
+          },
+          "rank": {
+            "title": "Rank",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "embed",
+          "query",
+          "rank",
+          "total"
+        ],
+        "title": "Timings",
+        "type": "object"
+      },
+      "YearRange": {
+        "properties": {
+          "max": {
+            "title": "Max",
+            "type": "integer"
+          },
+          "min": {
+            "title": "Min",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "min",
+          "max"
+        ],
+        "title": "YearRange",
         "type": "object"
       }
     }
@@ -46,7 +510,7 @@
   "paths": {
     "/api/meta": {
       "get": {
-        "description": "What the UI must not hard-code. A stub until the index exists (build step 6).",
+        "description": "What the UI must not hard-code. Also the Docker health check.",
         "operationId": "get_meta",
         "responses": {
           "200": {
@@ -61,6 +525,65 @@
           }
         },
         "summary": "Get Meta"
+      }
+    },
+    "/api/search": {
+      "post": {
+        "description": "Ten titles for a described vibe, re-ranked by the popularity slider, with the query's mood.",
+        "operationId": "search_titles",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SearchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request (`validation`, `conversation_limit`)"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "The model provider failed (`upstream_error`)"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "No usable index, or the provider is rate limited (`index_missing`, `index_model_mismatch`, `upstream_rate_limited`)"
+          }
+        },
+        "summary": "Search Titles"
       }
     }
   },

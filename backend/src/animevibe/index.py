@@ -68,6 +68,8 @@ class Manifest(BaseModel):
     created_at: datetime
     dataset: str
     dataset_version: str
+    snapshot: str
+    """What the UI says the catalog is, e.g. "MyAnimeList, 2020"."""
     files: dict[str, str]
     """sha256 of each source file."""
     embedding_model: str

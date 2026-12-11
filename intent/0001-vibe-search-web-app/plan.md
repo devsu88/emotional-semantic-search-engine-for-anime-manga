@@ -343,3 +343,17 @@ frontend/tests/ (Vitest)  frontend/e2e/ (Playwright + axe)
 - **Query length limits (3–500) move to the API request model in step 6**, the module that enforces them.
 - **Notebook parity.** The test reproduces the notebook's formula at +0.6 on complete synthetic candidates. The notebook fills a missing score with 0 *before* MinMax; the spec leaves missing values out of the MinMax. The two agree whenever no value is missing.
 - **Offline moods.** With the hashing embedder, the six notebook queries and a cozy one get the expected mood through shared English words, while Italian queries stay neutral. The real embedder and τ are checked in step 11.
+
+### Step 6 (2026-12-11)
+- **Body limit.** FastAPI 0.167 has its own `max_body_size`, set on the `/api` router, and it covers streamed bodies. When a declared Content-Length is over the limit, Starlette answers a plain-text 413 itself, so the request middleware answers those requests first. Both paths give 422 with `validation`, or `conversation_limit` on chat (§5.5).
+- **Two error codes added.** `not_found` (404) and `method_not_allowed` (405) cover routes and methods outside the spec's table, so every `/api` error has the same shape. Static paths keep plain-text errors.
+- **Tracebacks without local variables.** structlog's exception transformer shows locals by default, and they could hold the query, the messages or the key. It runs with `show_locals=False`.
+- **Unhandled exceptions are answered by our request middleware.** Starlette's own 500 would skip the security headers and the request id.
+- **Logging.** There is one JSON line per `/api` request; static files log at debug level. `make serve` turns uvicorn's access log off. Standard-library records, from uvicorn and Chroma, go through the same JSON renderer, with third-party INFO lines hidden.
+- **Validation messages name the field and the rule, never the rejected value.** Year filters accept 1900–2100 as a sanity bound; the UI offers the index's range.
+- **Response models have no defaults**, so the generated TypeScript marks every field as present. Attribute docstrings become OpenAPI descriptions.
+- **The manifest carries `snapshot`** ("MyAnimeList, 2020", or "Invented catalog (offline mode)"), and `/api/meta` returns it.
+- **`create_app(settings, embedder=…)` takes a replacement embedder.** Tests use it to prove that a 429 becomes `upstream_rate_limited` with `Retry-After`, going through the real openai client and its retries against a mock transport.
+- **Embedders have `aclose()`.** The server and the ingest CLI close their HTTP client.
+- **The chat limits live in `advisor/limits.py`.** `/api/meta` reports them now; step 7 enforces them there.
+- **New targets: `make serve PORT=…` and `make run`** (build, then serve). Startup stops with a one-line message when the key is missing online, or when the embedding model has no template.

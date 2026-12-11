@@ -4,11 +4,24 @@ Messages are shown to the user: they never carry provider details, request text 
 """
 
 from collections.abc import Mapping
-from typing import ClassVar
+from typing import ClassVar, Literal
+
+ErrorCode = Literal[
+    "validation",
+    "conversation_limit",
+    "not_found",
+    "method_not_allowed",
+    "index_missing",
+    "index_model_mismatch",
+    "upstream_rate_limited",
+    "upstream_error",
+    "internal",
+]
+"""Every code an API error body can carry: the spec's table plus two for unknown routes and methods."""
 
 
 class AppError(Exception):
-    code: ClassVar[str] = "internal"
+    code: ClassVar[ErrorCode] = "internal"
     status: ClassVar[int] = 500
     default_message: ClassVar[str] = "Something went wrong on the server."
 

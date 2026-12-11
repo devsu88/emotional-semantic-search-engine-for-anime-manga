@@ -131,6 +131,8 @@ class Embedder(Protocol):
 
     async def embed_query(self, text: str) -> EmbedResult: ...
 
+    async def aclose(self) -> None: ...
+
 
 class _LRU:
     def __init__(self, size: int) -> None:
@@ -212,6 +214,9 @@ class _BaseEmbedder:
         self.query_cache.put(key, result)
         return result
 
+    async def aclose(self) -> None:
+        """Release network resources; nothing to release by default."""
+
 
 class OpenRouterEmbedder(_BaseEmbedder):
     """OpenRouter's OpenAI-compatible embeddings endpoint, through the openai client.
@@ -238,6 +243,9 @@ class OpenRouterEmbedder(_BaseEmbedder):
             timeout=TIMEOUT_S,
             http_client=http_client,
         )
+
+    async def aclose(self) -> None:
+        await self._client.close()
 
     async def _embed(self, texts: list[str], input_type: InputType) -> EmbedResult:
         extra: dict[str, object] = {"provider": {"data_collection": "deny"}}

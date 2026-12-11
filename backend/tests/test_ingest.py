@@ -25,7 +25,7 @@ class FailingEmbedder(HashingEmbedder):
 
 @pytest.fixture
 def source(fixtures_dir: Path) -> ingest.Source:
-    return ingest.Source(directory=fixtures_dir, dataset=ingest.FIXTURES_DATASET, version="1")
+    return ingest.fixtures_source(fixtures_dir)
 
 
 async def build(source: ingest.Source, index_dir: Path, **options: object) -> ingest.BuildOutcome:

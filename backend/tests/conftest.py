@@ -93,7 +93,7 @@ def anyio_backend() -> str:
 def built_index(tmp_path_factory: pytest.TempPathFactory, fixtures_dir: Path) -> Path:
     """An index directory with one build of the fixture catalog, made once for read-only tests."""
     index_dir = tmp_path_factory.mktemp("index")
-    source = ingest.Source(directory=fixtures_dir, dataset=ingest.FIXTURES_DATASET, version="1")
+    source = ingest.fixtures_source(fixtures_dir)
     asyncio.run(ingest.build_index(source=source, index_dir=index_dir, embedder=embeddings.HashingEmbedder()))
     return index_dir
 
