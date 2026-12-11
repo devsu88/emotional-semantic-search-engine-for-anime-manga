@@ -403,3 +403,21 @@ frontend/tests/ (Vitest)  frontend/e2e/ (Playwright + axe)
   - Genre counts in the dialog are read as "Sports 1", not "Sports1".
   - The "Stopped." note has its own element.
 - **Vite's chunk-size warning is raised to 700 KB.** The single chunk is about 500 KB minified. The budget that counts, 200 KB gzipped, is still enforced by `check-budget.mjs`.
+
+### Step 10 (2026-12-11)
+- **The index is mounted read-write, not `:ro`.** Chroma writes to its SQLite file when it opens the index, even to read it. With a read-only mount the server stops at startup with "attempt to write a readonly database".
+  - So the container runs as the host user who owns `data/` (`APP_UID` and `APP_GID`, default 1000).
+  - It keeps a read-only root filesystem, a tmpfs `/tmp`, no capabilities and `no-new-privileges`.
+  - Compose refuses to start when `data/index` is missing, and does not leave a root-owned empty folder behind.
+- **Offline mode runs with `docker run`, not compose.** The compose file needs `backend/.env` (Compose 2.18 on this machine has no optional env files) and the index mount, and offline mode needs neither.
+- **The image** installs the backend as a wheel with the runtime dependencies only.
+  - The paths come from the `ANIMEVIBE_*_DIR` variables, and the wheel carries `advisor/instructions.md`.
+  - The health check lives in the image, so it also covers `docker run`.
+  - The image is 641 MB. Most of it is chromadb's dependencies, among them kubernetes (119 MB) and onnxruntime (78 MB), which the app does not use.
+- **CI has a third job, `image`.** It builds the image, runs it offline, and checks meta, a search and the health check. Dependabot's base-image updates are tested this way.
+- **Dependabot groups the AI SDK and Pydantic AI separately.** They are in different ecosystems (npm and uv), so each gets its own group in its own ecosystem. The e2e job runs the real AI SDK client against the real stream, so a mismatch fails there.
+  - A release must be 7 days old before it is proposed.
+  - TypeScript majors are ignored. The Python image stays on 3.12 and Node on 26.
+- **Checked:**
+  - The image builds, and in offline mode it runs as uid 10001 and answers meta, a filtered search and an Italian chat. It is healthy in about 30 s and stops cleanly on SIGTERM.
+  - Under compose, a host index opens as uid 1000 in the read-only container, and offline mode works there too.

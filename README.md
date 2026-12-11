@@ -1,11 +1,74 @@
-# Gen AI Intensive Course Capstone 2025Q1: Advanced Emotional Semantic Search Engine for Anime/Manga (RAG + ChromaDB + Re-ranking)  
+# Vibe Search
+
+Describe what you feel like watching, in any language, and get ten anime laid out as a manga page.
+An advisor picks two or three of them, says why, and answers follow-up questions. This is a local
+web app built from the Kaggle notebook in this repository (see [the original notebook](#the-original-notebook)).
+
+- Search is code: the query's embedding goes through Chroma's vector search, the filters (genres,
+  years, score), a popularity slider and a mood for the page. No chat model is involved.
+- The advisor is a model, reached through OpenRouter. Its answer streams into a speech balloon and
+  may cite only the panels on the page.
+
+## Run the app
+
+You need Python 3.12 with [uv](https://docs.astral.sh/uv/), Node 26 (`nvm install` reads `.nvmrc`),
+an [OpenRouter](https://openrouter.ai) key and Kaggle credentials (`~/.kaggle/kaggle.json`). Docker
+is optional.
+
+1. `make setup` installs both sides from the lockfiles.
+2. `cp backend/env.example backend/.env`, then put your key after `OPENROUTER_API_KEY=`.
+3. `make ingest` downloads the dataset and builds the search index in `data/index`. The spec
+   estimates about $0.40 of embeddings. A second run does nothing unless the data, the model or
+   the templates changed.
+4. `make run`, then open http://127.0.0.1:8000.
+
+To try it without a key or the dataset, `ANIMEVIBE_OFFLINE=1 make run` serves 24 invented titles
+with a local embedder and a scripted advisor.
+
+### With Docker
+
+After steps 2 and 3, run `docker compose up --build` and open http://127.0.0.1:8000. The index is
+mounted from `data/index`, and the server runs as user 1000:1000; set `APP_UID` and `APP_GID` if
+your user has other ids (`id -u`, `id -g`).
+
+Offline, with no key and no dataset:
+
+    docker build -t animevibe:local .
+    docker run --rm -e ANIMEVIBE_OFFLINE=1 -p 127.0.0.1:8000:8000 animevibe:local
+
+## The data
+
+- **Source:** the Kaggle dataset
+  [marlesson/myanimelist-dataset-animes-profiles-reviews](https://www.kaggle.com/datasets/marlesson/myanimelist-dataset-animes-profiles-reviews),
+  version 1: MyAnimeList titles, synopses, scores, popularity and reviews.
+- **Age:** scraped in 2020. Nothing newer is in it.
+- **Licence:** the dataset page states none. The dataset, the index and any MyAnimeList text stay
+  out of git; tests use invented titles.
+- **Posters** load from MyAnimeList's image server with their 2020 addresses. Some are gone, and a
+  drawn placeholder shows instead. The image server sees your IP address.
+- Titles in the Hentai, Yaoi and Yuri genres are left out, as in the notebook.
+
+## Development
+
+[CLAUDE.md](CLAUDE.md) lists the commands and conventions. `make check` runs offline, without a
+key, before every commit; `make e2e` runs the browser tests; `make types` follows any API change;
+`make eval` spends OpenRouter credits and follows changes to prompts, models, ranking, templates
+or cleaning. Each change starts as `intent/<id>-<slug>/` with `intent.md`, `spec.md` and
+`plan.md`; this app is change 0001.
+
+## The original notebook
+
+The Kaggle notebook `emotional-semantic-search-engine-for-anime-manga.ipynb` is kept as it was: the
+app reimplements its pipeline with current libraries. Its description follows.
+
+**Gen AI Intensive Course Capstone 2025Q1: Advanced Emotional Semantic Search Engine for Anime/Manga (RAG + ChromaDB + Re-ranking)**
 
 Link to the competion here [Gen AI Intensive Course Capstone 2025Q1](https://www.kaggle.com/competitions/gen-ai-intensive-course-capstone-2025q1)
 
-## The Challenge  
+### The Challenge
 Discovering new anime or manga often goes beyond simple genre tags or keyword searches. Users frequently look for titles based on a specific feeling, atmosphere, vibe, or inspiration derived from past experiences (e.g., "something melancholic and beautiful like Your Name", "an epic adventure that gets you hyped like Gurren Lagann"). Traditional search methods struggle to capture these nuanced, emotional queries.
 
-## Our Enhanced Solution:   
+### Our Enhanced Solution:
 A Sophisticated RAG Pipeline: This project tackles the challenge by implementing an advanced Retrieval-Augmented Generation (RAG) system specifically designed for vibe-based anime/manga discovery. The pipeline involves several key stages:
 - Data Loading & Filtering: We start with datasets containing anime information (synopses, genres, scores, popularity, etc.) and user reviews. Crucially, we apply genre filtering upfront to exclude categories that might skew recommendations, ensuring a more relevant starting pool.
 - Preprocessing: Text data (synopses, reviews) is cleaned and prepared for processing.
@@ -18,7 +81,7 @@ Semantic Embedding: We leverage Google's powerful text-embedding-004 model via t
 - Motivated Generation: Finally, Google's Gemini LLM is prompted with the original user query and the rich, augmented context (re-ranked results, synopses, metadata, reviews). The LLM synthesizes this information to generate a personalized, motivated recommendation, explaining why the suggested titles might match the user's desired feeling.
 - Notebook Objective: This notebook provides a comprehensive, step-by-step implementation of this advanced RAG pipeline. It covers data loading, filtering, preprocessing, embedding generation, ChromaDB integration, the hybrid retrieval/re-ranking mechanism, review augmentation, LLM-based generation, and includes a section on evaluating the system's performance.
 
-## Key Technologies & Gen AI Capabilities Demonstrated:
+### Key Technologies & Gen AI Capabilities Demonstrated:
 
 - Retrieval-Augmented Generation (RAG): The core architecture.
 - Semantic Embeddings: Using google-genai's text-embedding-004.

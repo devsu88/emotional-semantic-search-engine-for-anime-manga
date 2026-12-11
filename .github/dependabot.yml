@@ -1,0 +1,61 @@
+# Weekly version updates, grouped; security updates come as soon as they are published. A release
+# must be a week old before Dependabot proposes it.
+version: 2
+updates:
+  - package-ecosystem: uv
+    directory: /backend
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      # The answer stream couples Pydantic AI to the AI SDK in the frontend. The e2e job runs the
+      # real client against the real stream, so a mismatch fails there.
+      pydantic-ai:
+        patterns: ["pydantic-ai*", "pydantic-evals"]
+      python:
+        patterns: ["*"]
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    ignore:
+      # openapi-ts prints the API types with the compiler API that TypeScript 7 dropped.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+    groups:
+      ai-sdk:
+        patterns: ["ai", "@ai-sdk/*", "zod"]
+      frontend:
+        patterns: ["*"]
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    ignore:
+      # Python stays on 3.12 and Node on its 26 line (spec NFR-9).
+      - dependency-name: python
+        versions: [">= 3.13"]
+      - dependency-name: node
+        versions: [">= 27"]
+    groups:
+      images:
+        patterns: ["*"]
