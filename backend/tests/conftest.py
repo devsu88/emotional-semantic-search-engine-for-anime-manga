@@ -77,3 +77,9 @@ def settings(tmp_path: Path) -> Settings:
         data_dir=tmp_path / "data",
         static_dir=tmp_path / "no-dist",
     )
+
+
+@pytest.fixture(scope="session")
+def anyio_backend() -> str:
+    """Async tests (marked anyio) run on asyncio, like the app."""
+    return "asyncio"

@@ -12,6 +12,7 @@ dependencies = [
     "openai>=3.66.0",
     "chromadb>=1.5.9",
     "structlog>=26.1.0",
+    "httpx2>=2.18.1",
 ]
 
 [project.scripts]

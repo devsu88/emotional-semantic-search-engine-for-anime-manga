@@ -81,6 +81,7 @@ default-groups = ["dev", "eval", "ingest"]
 dependencies = [
     { name = "chromadb" },
     { name = "fastapi" },
+    { name = "httpx2" },
     { name = "openai" },
     { name = "pydantic" },
     { name = "pydantic-ai-slim", extra = ["openrouter", "ui"] },
@@ -107,6 +108,7 @@ ingest = [
 requires-dist = [
     { name = "chromadb", specifier = ">=1.5.9" },
     { name = "fastapi", specifier = ">=0.167.0" },
+    { name = "httpx2", specifier = ">=2.18.1" },
     { name = "openai", specifier = ">=3.66.0" },
     { name = "pydantic", specifier = ">=2.14.4" },
     { name = "pydantic-ai-slim", extras = ["openrouter", "ui"], specifier = ">=2.80.0" },
