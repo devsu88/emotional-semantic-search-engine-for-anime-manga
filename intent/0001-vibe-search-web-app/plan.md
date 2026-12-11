@@ -421,3 +421,24 @@ frontend/tests/ (Vitest)  frontend/e2e/ (Playwright + axe)
 - **Checked:**
   - The image builds, and in offline mode it runs as uid 10001 and answers meta, a filtered search and an Italian chat. It is healthy in about 30 s and stops cleanly on SIGTERM.
   - Under compose, a host index opens as uid 1000 in the read-only container, and offline mode works there too.
+
+### Step 11, first part: the eval harness (2026-12-11)
+- **The harness had no step of its own.** "Files" and "Proof" name it, and step 11 runs it, but no step in "Order of work" built it. It is built here, offline, before any credit is spent, in its own commit.
+- **`make eval`** runs `backend/evals/run.py`:
+  - `retrieval` runs search, mood and the judge's verdict on each result (step 1). `advisor` runs search, then the first answer and the judge's score (step 2).
+  - `--build` picks the index build. The candidates come from `make ingest ARGS="--embedding-model … --no-swap"`.
+  - `--cases` picks a subset of cases, `--popularity` sets the default slider (C-8), and `--chat-model` and `--judge-model` override the models.
+  - `--offline` is a free dry run: the invented catalog, the local embedder, the scripted advisor and a stand-in judge. The tests use it.
+- **`golden.yaml`** uses pydantic-evals' dataset format and holds the 19 cases of spec §10.2. The expected moods are mine, for the owner to confirm:
+  - The romcom, the fantasy adventure and the absurd comedy are lighthearted. The tear-jerker is romantic.
+  - The heist and "like Your Name" are neutral, because they name no feeling.
+  - Sports is epic, summer is melancholic, horror is dark and food is cozy.
+- **The judge** is `anthropic/claude-sonnet-5.5` (`ANIMEVIBE_JUDGE_MODEL`), through OpenRouter, at temperature 0 with `data_collection: deny`. Its instructions are versioned `judge-v1`. Each case costs one call for relevance (a verdict per result) and, in step 2, one call per answer (a score from 1 to 5, the language, and titles named without a link, as C-11 asks).
+- **Where the output goes:**
+  - Metrics, gates and per-case numbers go to `evals/results/`: uids, booleans and numbers, with no MyAnimeList text. A test checks this.
+  - Full pages, answers and judge notes go to `evals/runs/`, which git ignores.
+  - Each run records what it spent.
+- **Latency.** Cases run one at a time after a warm-up search, as one person would search. The first token is timed from the start of the search.
+- **τ calibration.** For each case the run keeps the closest prototype's similarity for each mood. It then reports the accuracy for τ from 0.20 to 0.70 and margins from 0 to 0.05, with every τ that does best. Changing `THRESHOLD` waits for the owner.
+- **Gates that a run cannot measure show n/a.** This happens on a subset of cases, or when the provider reports no cost.
+- **Config.** pytest's `pythonpath` includes `backend/`, so the tests can import the evals. Ruff's `src` includes `.`, so `evals` sorts as first-party.

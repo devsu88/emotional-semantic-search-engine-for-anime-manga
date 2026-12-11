@@ -13,7 +13,7 @@ endif
 
 PORT ?= 8000
 
-.PHONY: help setup node-ok lint format typecheck test build types types-check check e2e ingest serve run
+.PHONY: help setup node-ok lint format typecheck test build types types-check check e2e ingest eval serve run
 
 help: ## List the targets
 	@grep -E '^[a-z-]+:.*## ' Makefile | awk 'BEGIN {FS = ":.*## "} {printf "  %-12s %s\n", $$1, $$2}'
@@ -66,6 +66,9 @@ e2e: build ## Browser tests on the app in offline mode (ARGS="-g stop" etc.; scr
 
 ingest: ## Download the dataset and build the search index (needs the key; ARGS="--limit 50" etc.)
 	cd backend && uv run animevibe-ingest $(ARGS)
+
+eval: ## Score the golden set on an index: spends credits, ask the owner (ARGS="retrieval", "advisor", "… --offline")
+	cd backend && uv run python -m evals.run $(ARGS)
 
 serve: ## Start the server on 127.0.0.1:$(PORT) with the last frontend build (ANIMEVIBE_OFFLINE=1: no key)
 	cd backend && uv run uvicorn animevibe.api:create_app --factory --host 127.0.0.1 --port $(PORT) --no-access-log
