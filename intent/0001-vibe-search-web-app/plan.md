@@ -367,3 +367,21 @@ frontend/tests/ (Vitest)  frontend/e2e/ (Playwright + axe)
 - **The instructions file carries its version** in a first-line comment (`advisor-v1`). The loader strips the comment and reads the version from it, so the version has one source.
 - **Pydantic AI's first-run banner is off** (`pydantic_ai.BANNER_ENABLED = False`), because the server owns stdout for JSON lines. Step 10 therefore needs no `PYDANTIC_AI_NO_BANNER` variable.
 - **`create_app(…, chat_model=…)` takes a replacement model.** Tests use it with `FunctionModel` streams.
+
+### Step 8 (2026-12-11)
+- **marked 18.4.1 and our own renderer replace streamdown.** Measured gzipped in a scratch build: React with ai and @ai-sdk/react is 117 KB, and streamdown adds 166 KB, so the initial JS would be about 283 KB against a 200 KB budget. Loading it lazily would only move the wait to the first answer. marked's lexer adds about 17 KB. This is the fallback that Risks names.
+  - `src/lib/markdown.tsx` renders headings, paragraphs, emphasis, lists, quotes, code, tables and rules. Raw HTML and images become text, and entities are decoded.
+  - While the answer streams, `settle()` shows a half-written link as its label and closes an open `**` or backtick on the last line.
+  - The link rule of C-10 is in `components/Markdown.tsx`: only `#anime-<uid>` for a title on the page stays a link.
+  - The build is now 143.3 KB of JS and 8.4 KB of CSS, gzipped.
+- **A Japanese font subset.** The sound effects and the masthead use a 2.7 KB subset of Dela Gothic One (19 glyphs), not Fontsource's Japanese files (944 KB).
+  - `scripts/subset-font.mjs` builds it with fonttools 4.69.1 through uvx and prints the unicode-range for theme.css.
+  - `tests/font.test.ts` fails if Japanese text appears outside `src/lib/mood.ts`, or if the range in theme.css is out of date.
+  - The OFL licence sits next to the font.
+- **No SVG files in `assets/`.** The balloon tail, starburst, speed lines and icons are inline SVG components in `components/Sfx.tsx`, coloured by the theme tokens.
+- **One AI SDK `Chat` per search.** `lib/advisor.ts` makes a new `Chat` for each search, so each search starts a new conversation. Its transport sends a fixed `body: { uids }`, not a function.
+- **Breakpoints.** md is 47.5625rem: at 760 px and below the page is one column. lg is 62.5rem: from 1,000 px the options sit on the left. The panel grid switches to 4 columns with a container query (`@3xl`), so it follows the width of the results column.
+- **Small panels show their genres too** (FR-3), clamped.
+- **Files not in the list above:** `lib/advisor.ts`, `lib/format.ts`, `lib/markdown.tsx`, `lib/options.ts` and `lib/theme.ts`. AskForm lives in `components/FollowUps.tsx`.
+- **The backend's index-missing message** now says to restart the server after `make ingest`, because the server opens the index only at startup.
+- **The visual comparison with the mock** happens with the screenshots of step 9.

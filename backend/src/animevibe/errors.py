@@ -49,7 +49,7 @@ class ConversationLimitError(AppError):
 class IndexMissingError(AppError):
     code = "index_missing"
     status = 503
-    default_message = "There is no search index yet. Build it with: make ingest"
+    default_message = "There is no search index yet. Build it with: make ingest, then restart the server."
 
 
 class IndexModelMismatchError(AppError):
