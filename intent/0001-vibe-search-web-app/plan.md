@@ -1,0 +1,309 @@
+# Plan: Vibe search web app MVP (from spec.md, commit ffe1402)
+
+Status: **approved** by product owner on 2026-12-11. Author: Claude (Stage 3 — Build).
+
+## Context
+`spec.md` (accepted on 2026-12-10) defines the app. It is a local FastAPI + React app that turns a described vibe into ten ranked anime shown as manga panels. A streamed advisor recommends titles and answers follow-up questions.
+
+This plan names the files, the order of work and the proof for each step. The aim is that someone who never saw this conversation can build the app from intent.md, spec.md and this file alone.
+
+The repo holds only the frozen notebook (a reference only), README.md and the intent artifacts, so everything below is new. Before this plan was written, spikes in a scratch folder outside the repo exercised the riskiest integrations.
+
+Working rules:
+- One commit per step, named `build: <step> (0001)`.
+- `make check` is green before every commit.
+- A departure from this plan updates plan.md in the same commit.
+- No push before Stage 5.
+
+## Toolchain (checked on PyPI, npm, Docker Hub and GitHub on 2026-12-10)
+- **Python 3.12** via uv. `.python-version` says `3.12`; the image uses 3.12.16. uv 0.13.14: this machine has 0.13.5, so run `uv self update` first.
+- **Backend dependencies.** pyproject sets lower bounds at these versions; uv.lock holds the exact versions.
+  - Runtime: fastapi 0.167.0 · uvicorn[standard] 0.56.0 · pydantic 2.14.4 · pydantic-settings 2.16.4 · pydantic-ai-slim[openrouter,ui] 2.80.0 · openai 3.66.0 · chromadb 1.5.9 · structlog 26.1.0.
+  - Group `ingest`: polars 2.2.0, kagglehub 1.0.3.
+  - Group `eval`: pydantic-evals 2.80.0.
+  - Group `dev`: pytest 9.2.0, httpx 0.29.0 (for the TestClient), ruff 0.17.7, ty 1.3.0.
+- **Node 26.15.0**, set in `.nvmrc`. Install it with `nvm install`; the default Node stays unchanged.
+- **Frontend dependencies**, at exact versions:
+  - Runtime: react, react-dom 19.3.1 · ai 7.1.4 · @ai-sdk/react 4.0.199 · zod 4.6.7 (a peer of ai) · streamdown 2.8.2 · @fontsource/dela-gothic-one 5.3.1 · @fontsource-variable/archivo 5.3.1 · @fontsource/ibm-plex-mono 5.3.2.
+  - Dev: vite 8.4.2 · @vitejs/plugin-react 6.3.1 · tailwindcss, @tailwindcss/vite 4.3.5 · **typescript 6.0.3** · @types/react 19.3.3 · @types/react-dom 19.3.0 · vitest 5.1.2 · @testing-library/react 16.3.3 · jsdom 31.1.0 · @biomejs/biome 2.6.10 · @playwright/test 1.66.0 · @axe-core/playwright 4.14.1 · @hey-api/openapi-ts 0.99.0.
+  - These resolve together with no peer conflicts (spike).
+- **Images:** node:26.15.0-trixie-slim (build stage), python:3.12.16-slim-trixie (runtime), ghcr.io/astral-sh/uv:0.13.14 (the uv binary). Step 10 pins them by digest.
+- **CI actions:** actions/checkout v7.0.1, actions/setup-node v7.2.0, astral-sh/setup-uv v10.4.2, actions/upload-artifact v7.0.2. Step 10 pins them by commit SHA.
+
+## Spike results (2026-12-10; scratch folder, nothing in the repo)
+1. **C-5 is closed.** `VercelAIAdapter` takes `sdk_version=7`, and the client of ai 7.1.4 accepted its stream.
+   - The test used ai's own `DefaultChatTransport` and `readUIMessageStream`. The stream ran from start to finish, ended with `[DONE]` and carried the header `x-vercel-ai-ui-message-stream: v1`.
+   - The extra body field `uids` gets through, because the request models allow extra fields.
+   - A follow-up reaches the model as user, assistant, user.
+   - Instructions built per request from `deps` work, and `on_complete` receives the run result.
+   - The fallback encoder is not needed.
+2. **The adapter leaks error text.** Its error chunk is `str(exception)`, so the spike's provider error text reached the browser. Step 7 fixes this.
+3. **The OpenRouter settings are typed keys.**
+   - `openrouter_provider` holds `data_collection`, `zdr` and more.
+   - `openrouter_reasoning` has an `effort` that accepts `none`.
+   - `openrouter_usage` and `openrouter_cache_instructions` exist.
+   - `run_stream(timeout=)` limits the time for the whole answer.
+4. **Embeddings work through openai's `AsyncOpenAI`**, tested against a fake OpenRouter endpoint. `input_type` and `provider` get through `extra_body`. A 429 with `Retry-After` is retried, and `usage.cost` is read.
+5. **Chroma 1.5.9 works the way the spec uses it.**
+   - The cosine configuration takes effect.
+   - `$contains` on list metadata, `$gte` and `$and` held on all 100 filtered hits.
+   - Nulls and empty lists are rejected, so the ingest leaves them out.
+   - Opening the index through a relative `current` symlink works.
+   - 7,543 vectors at 4,096 dimensions took 13 s to add and 133 MB on disk; a query for 100 took 10–29 ms.
+   - **Telemetry is on by default** (`anonymized_telemetry=True`), so the app must turn it off.
+6. **Pydantic AI warns with `UserWarning` subclasses**, not `DeprecationWarning`: `PydanticAIDeprecationWarning` and `DeprecatedModelWarning`. pytest needs explicit error filters for both. Also, `result.usage` is now a property.
+7. **The embedding prompt formats are confirmed.**
+   - Gemini Embedding 2: documents use `title: {title} | text: {content}`, queries use `task: search result | query: {content}`; vectors have 3,072 dimensions.
+   - Qwen3-Embedding-8B: queries use `Instruct: {task}\nQuery:{query}` and documents use no prefix; vectors have 4,096 dimensions.
+   - OpenRouter documents `input_type` for some models only, and documents no prefixes of its own.
+
+## Deviations from spec.md
+| Spec | Instead | Why |
+|---|---|---|
+| §2.2: TypeScript 7.0.2 | TypeScript 6.0.3 | TypeScript 7's npm package exports only `version` and has no compiler API. @hey-api/openapi-ts prints code with `ts.factory`, so type generation would fail. Biome, Vite and Vitest do not use TypeScript. Dependabot ignores TypeScript major versions until the generator supports 7. |
+| §2.2, §7.5, C-10: `streamdown/core` | The main `streamdown` entry with no plugins. It sets `skipHtml`, keeps the default rehype plugins minus `raw`, and uses our own `urlTransform` (keeps only `#anime-<digits>`) and our own `a` component. | Version 2.8.2 has no `core` export, and its default URL transform lets `javascript:` URLs through. |
+| §2.2: httpx for embeddings | openai `AsyncOpenAI`, pointed at OpenRouter | It is already installed with pydantic-ai-slim[openrouter], and it brings retries that honour `Retry-After`, timeouts and typed responses. pydantic-ai and openai have moved to `httpx2`. |
+| §5.5: text parts only | `text` and `step-start` parts | The AI SDK client adds `step-start` parts to the assistant messages it sends back. |
+| C-5: fallback encoder | Not built | The spike passed with `sdk_version=7`. |
+
+## Files (all new; README.md is edited)
+```
+Makefile  compose.yaml  Dockerfile  .dockerignore  .gitignore  .nvmrc  .python-version
+CLAUDE.md        at most 1 page: commands with healthy output, conventions, things Claude gets wrong,
+                 verifying your work, workflow
+REVIEW.md        passes Bugs, Security and Compliance (spec, plan, deprecated APIs, accessibility,
+                 re-running the evals)
+.claude/agents/verifier.md      runs the app offline, exercises the Proof section, reports only
+.claude/settings.json + hooks/protect-paths.py   blocks edits to the notebook, data/, api/gen/, lockfiles
+                      + hooks/guard-secrets.py   blocks a git commit or push whose staged diff holds a key
+.github/workflows/ci.yml  .github/dependabot.yml  .github/pull_request_template.md
+backend/pyproject.toml  uv.lock  .env.example
+backend/src/animevibe/   the modules of spec §2.1, plus:
+    advisor/stream.py    adapter subclass: error codes, limits, grounding check
+    advisor/offline.py   scripted model for offline mode
+backend/fixtures/animes.csv, reviews.csv   24 invented titles in the Kaggle format, with its real noise
+backend/tests/           conftest.py (no outbound network; fixture index in tmp) + one test file per module
+backend/evals/           golden.yaml, run.py, evaluators.py, results/ (committed), runs/ (gitignored)
+frontend/package.json  package-lock.json  index.html  vite.config.ts  tsconfig.json  biome.json
+    openapi-ts.config.ts  playwright.config.ts  scripts/check-budget.mjs
+frontend/src/   main.tsx, App.tsx, styles/theme.css, api/gen/ (generated, committed), api/client.ts
+    lib/          citations, mood, errors
+    components/   Header, SearchForm, Examples, Options, GenreDialog, PopularitySlider, AdvisorBalloon,
+                  PanelGrid, Panel, FollowUps, AskForm, StatePanel, Markdown, Sfx
+    assets/       original SVGs: balloon tail, starburst, rays
+frontend/tests/ (Vitest)  frontend/e2e/ (Playwright + axe)
+```
+
+## Order of work
+0. **Prerequisites.**
+   - Run `uv self update`, `uv python install 3.12` and `nvm install 26.15.0`.
+   - After step 1, run `npx playwright install chromium`.
+   - *Check:* the versions match the toolchain list.
+1. **Skeleton and guardrails.**
+   - pyproject: the dependency groups and the tool settings. Ruff targets py312, and ty is configured. pytest turns these warnings into errors: `DeprecationWarning` from `animevibe.*` and both Pydantic AI warning classes.
+   - An app factory with a stub `/api/meta`, and a Vite app that renders the header.
+   - A Makefile; each target arrives with its step.
+   - CLAUDE.md, REVIEW.md, the verifier, the hooks, .gitignore and .env.example.
+   - *Check:*
+     - `make check` is green, with one test on each side;
+     - `make types` produces up-to-date types;
+     - each hook blocks one deliberate attempt: an edit to the notebook, and a commit that holds a fake `sk-or-v1-` key.
+2. **Catalog parsing and cleaning** (`catalog/parse.py`, `catalog/clean.py` and the fixture CSVs).
+   - Parsing:
+     - genre list literals are checked before `literal_eval`;
+     - the year comes from `aired`;
+     - missing values stay missing;
+     - posters are kept only from the CDN.
+   - Cleaning:
+     - remove "[Written by MAL Rewrite]", "(Source: …)" and the review frame;
+     - cut text to 350 characters at a word boundary.
+   - Reviews: keep the highest-, median- and lowest-scored.
+   - Titles: remove duplicates, drop the 3 excluded genres, require a synopsis of 250+ characters.
+   - *Check:* unit tests on the fixtures.
+3. **Embeddings** (`embeddings.py`).
+   - Each model has a template with a version id:
+     - gemini-embedding-2 and qwen3-embedding-8b carry their prompt inside the text;
+     - voyage-4 relies on `input_type`, which step 11 checks.
+   - `OpenRouterEmbedder` on `AsyncOpenAI`:
+     - timeout 10 s;
+     - `max_retries` 2 for interactive calls, 5 for the ingest;
+     - batches of 64, 4 in flight;
+     - `provider: {data_collection: deny}`;
+     - cost added up from the usage data.
+   - `HashingEmbedder` for offline runs: blake2b token hashing into 512 dimensions, deterministic.
+   - An LRU cache of 256 entries for query embeddings.
+   - *Check:* tests through a mock HTTP transport cover:
+     - the request body for each model;
+     - retries;
+     - the mapping of 429 and 5xx to our errors;
+     - cache hits.
+4. **Index and ingest** (`index.py`, `catalog/ingest.py`, the console script `animevibe-ingest`).
+   - The ingest:
+     - downloads with kagglehub into `data/kaggle`;
+     - cleans with Polars, reading reviews.csv lazily;
+     - embeds;
+     - writes `builds/<ts>/` with the `titles` and `moods` collections and `manifest.json`;
+     - swaps the `current` symlink atomically and keeps the 2 newest builds.
+   - Options:
+     - a build key turns a repeated run into a no-op, and `--force` rebuilds anyway;
+     - `--limit N` builds a partial index;
+     - `--no-swap` writes a build without switching or pruning, for eval candidates;
+     - `--offline` uses the fixtures and the hashing embedder.
+   - Opening the index checks the manifest and reports `ready`, `missing` or `model_mismatch`. Chroma runs with `anonymized_telemetry=False`.
+   - *Check:* tests build the fixture index in tmp, then confirm that:
+     - a repeated run is a no-op, and `--force` rebuilds;
+     - a failed batch leaves `current` untouched;
+     - a model mismatch is detected.
+5. **Ranking, moods and search** (`ranking.py`, `moods.py`, `search.py`).
+   - `rerank` follows spec §4.2.
+   - The mood comes from a query on the `moods` collection, with τ 0.30 and a 0.02 margin.
+   - `search` embeds the query, builds the filter, fetches 100, reranks and keeps 10, then adds the mood and timings. Synopses are cut to 600 characters.
+   - *Check:*
+     - `rerank` matches the notebook's formula at +0.6, is monotonic in the slider, gives 0.5 for a constant column and 0 for a missing value, and breaks ties by similarity, then uid;
+     - on a grid of filters over the fixture index, every hit satisfies every filter;
+     - the mood is right for the fixture queries.
+6. **API** (`config.py`, `logging.py`, `api/`).
+   - Settings: `OPENROUTER_API_KEY` is a SecretStr, and the app refuses to start without it except offline.
+   - Offline mode (`ANIMEVIBE_OFFLINE=1`) builds the fixture index in a temp directory at startup, so it also works when `data/` is read-only.
+   - Logging: structlog JSON with the request id, never the query text.
+   - Errors in the shape of spec §6.
+   - Middleware:
+     - a request id;
+     - security headers and the CSP on every response;
+     - a 64 KB body limit on `/api`.
+   - The `meta` and `search` routes, static files from `frontend/dist`, and `make types`.
+   - *Check:* API tests cover:
+     - validation, including unknown fields;
+     - 503 `index_missing` and `index_model_mismatch`;
+     - a mocked 429 that becomes `upstream_rate_limited`;
+     - the headers on API and static responses;
+     - TypeScript types that are up to date.
+7. **Advisor** (`advisor/`).
+   - `instructions.md` holds advisor-v1 from spec §5.3; `context.py` builds the escaped catalog from the index.
+   - The agent: `OpenRouterModel` with:
+     - max_tokens 700, temperature 0.4;
+     - reasoning effort `none`;
+     - usage accounting;
+     - `data_collection: deny`;
+     - instruction caching.
+   - Timeouts: the client's read timeout is 15 s, which bounds the first token, and `run_stream(timeout=60)` bounds the whole answer.
+   - `stream.py`:
+     - the adapter subclass, with `sdk_version=7`;
+     - `on_error` sends only a code: `upstream_rate_limited`, `upstream_error` or `timeout`;
+     - `on_complete` runs the grounding check and logs tokens and cost.
+   - `/api/chat`: `from_request`, then the §5.5 limits, then uid validation, then `run_stream`.
+   - `offline.py`: a scripted model that cites the first two titles in the language of the question.
+   - *Check:* FunctionModel tests cover:
+     - the chunk sequence, as a contract test;
+     - 422 `conversation_limit` and bad uids;
+     - a provider error that reaches the client as a code only, with no exception text;
+     - a logged grounding violation;
+     - an injected `</review>` that stays escaped;
+     - client system messages, which are dropped.
+8. **Frontend** (`frontend/src`).
+   - `theme.css` holds the tokens, moods, screentones and motion, including reduced motion. Fonts come from Fontsource.
+   - The components follow the mock.
+   - Chat wiring with `useChat` and `DefaultChatTransport`, sending `body: () => ({ uids })`:
+     - the first answer is requested once the panels arrive;
+     - `regenerate` and `stop`;
+     - up to 8 follow-ups.
+   - Markdown is set up as in Deviations. A citation link scrolls to its panel and focuses it. PICK stamps come from the first answer.
+   - Also: the status region, a theme toggle saved in localStorage, the genre `<dialog>`, and Ctrl/Cmd+Enter.
+   - *Check:*
+     - Vitest:
+       - parsing citations and picks;
+       - the link component: a link to a shown uid stays a link, while any other link and raw HTML become text;
+       - the options becoming the request body;
+       - state transitions, with a fake transport.
+     - `make build` within budget: JS ≤ 200 KB and CSS ≤ 30 KB, gzipped.
+9. **End to end** (`frontend/e2e`).
+   - Playwright drives FastAPI in offline mode with the built frontend, through the flows of spec §10.3. The 429 and index-missing states use route interception.
+   - axe at 1440 and 390 px, light and dark, in every state.
+   - Also checked:
+     - the keyboard path;
+     - reduced motion;
+     - no CSP violations;
+     - fonts ≤ 250 KB.
+   - Screenshots are compared with the mock in 2–3 rounds of fixes.
+   - *Check:* `make e2e` is green.
+10. **Container, CI and docs.**
+    - Dockerfile: a Node build stage, then the Python runtime with `uv sync --frozen --no-dev` and the runtime dependencies only. It runs as non-root, with `PYDANTIC_AI_NO_BANNER=1`.
+    - compose.yaml:
+      - publishes port 8000 on `127.0.0.1` only;
+      - reads `env_file: backend/.env`;
+      - mounts `./data:/app/data:ro`;
+      - health check on `/api/meta`.
+    - CI: two jobs, `check` and `e2e`, with actions pinned by SHA.
+    - Dependabot for uv, npm, actions and docker, weekly and grouped.
+    - The PR template, and a "Run the app" section in the README with the data's source, age and licence status.
+    - *Check:* `ANIMEVIBE_OFFLINE=1 docker compose up --build` answers `/api/meta` and a search.
+11. **Live run.** It needs the key in `backend/.env` and the Kaggle credentials.
+    - For each embedding candidate, `animevibe-ingest --limit 50 --embedding-model …` confirms that:
+      - a provider accepts `data_collection: deny`;
+      - the vector size is as expected.
+    - With the default models, one search and one answer confirm that:
+      - reasoning `none` is accepted;
+      - a follow-up shows cached tokens;
+      - the cost is logged.
+    - Then the full `make ingest`:
+      - the counts match spec §3.2: 7,543 titles, 5,062 with reviews;
+      - the run records cost, duration and peak memory.
+    - Measure latency against NFR-1.
+    - Then the evals:
+      - `make eval` step 1, with one build per embedding candidate;
+      - step 2, the chat candidates;
+      - calibrate τ.
+    - *Result:* a table for the owner's model choice (C-1, C-2). The defaults change only after the owner approves.
+12. **Handover.**
+    - A last pass on the README and CLAUDE.md.
+    - plan.md gets the section "Deviations found during implementation" and a status.
+    - Then Stage 4 (verifier, `make check`, `make e2e`, eval results) and Stage 5 (PR, `/code-review`).
+
+## Risks
+- **Model behaviour through OpenRouter (step 11) is the least known part.** Unknowns:
+  - whether `input_type` is supported;
+  - whether reasoning can be turned off;
+  - what caching saves;
+  - whether a provider exists under `deny`.
+  
+  Mitigation: `--limit 50` builds and single searches come before the full ingest and the evals. A model with no compliant provider gets flagged (C-13).
+- **The manga look has to pass WCAG AA.** Mitigation: the tokens are already contrast-checked, axe runs in every state, and there are 2–3 screenshot rounds against the mock.
+- **Bundle size.** Streamdown's unified/remark/rehype chain is measured at step 8. If it breaks the budget, a small renderer for headings, emphasis, links and lists replaces it.
+- **AI SDK and Pydantic AI are coupled.** Mitigation: they are pinned together, the step-7 contract test runs in `make check`, and Dependabot groups the two.
+- **reviews.csv is 686 MB.** Mitigation: Polars reads it lazily, with only the needed columns and only the kept uids. Step 11 measures peak memory.
+- **Ecosystem gaps.** TypeScript stays on 6 until the generator supports 7. Python 3.12 now gets only security fixes, until October 2028.
+
+## Proof
+- **`make check`** runs offline, without a key:
+  - ruff format and check;
+  - ty;
+  - pytest, with outbound network blocked and the Pydantic AI warnings as errors;
+  - Biome;
+  - tsc;
+  - Vitest;
+  - `vite build` within budget;
+  - a check that the API types are up to date.
+  
+  Healthy output ends with pytest's "N passed", Vitest's pass count and "budget ok".
+- **Requirements and their proof:**
+
+  | Requirement | Proved by |
+  |---|---|
+  | FR-2, FR-5 | `test_search`, `test_index` (grid of filters) |
+  | FR-4 | `test_ranking` |
+  | FR-6, FR-7, FR-8 | `test_chat`, and Vitest for citations |
+  | FR-9 | `test_moods` |
+  | FR-11, FR-14, NFR-4 | `test_api` (NFR-4: headers; no key in responses or logs) |
+  | FR-13 | `test_ingest` |
+  | NFR-6 | `make check` itself |
+  | NFR-8 | `test_embeddings`, `test_chat` (timeouts, retries) |
+  | FR-1, FR-3, FR-10, FR-12, NFR-5, NFR-7 | `make e2e` |
+  | NFR-1, NFR-2, NFR-3 | step 11 and `make eval` |
+  | FR-15 | manual check from a clean clone |
+- **`make e2e`** runs offline and stays green, with no serious or critical axe violations. Its screenshots go in the PR.
+- **`make eval`** needs the key and a real index, and must meet the gates of spec §10.2. The metrics JSON is committed.
+- **Manual checks, recorded in the PR:**
+  - the ingest counts and cost;
+  - `docker compose up --build` from a clean clone;
+  - NFR-1 latency with real models;
+  - the verifier's report against this plan.
