@@ -8,6 +8,8 @@ reference: what to build, never how. Per-change artifacts: `intent/<id>-<slug>/{
 ## Commands (from the repo root)
 - `make check`: lint, types, tests, API-types freshness, build with size budget. Offline, no key.
   Healthy output: pytest "N passed", Vitest "Tests N passed", "API types up to date", "budget ok".
+- `make e2e`: build, then Playwright and axe on the app in offline mode (the installed Chrome here,
+  Playwright's Chromium in CI). Healthy: "N passed". Screenshots go to `frontend/test-results/screens/`.
 - `make types`: regenerate `frontend/openapi.json` and `frontend/src/api/gen/` after any API change.
 - `make setup`: install both sides from the lockfiles. `make format`: apply ruff and Biome fixes.
 

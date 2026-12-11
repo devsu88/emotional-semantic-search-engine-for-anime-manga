@@ -12,9 +12,11 @@ export function kindOf(rank: number): Kind {
 }
 
 // Below 761 px every panel is a horizontal card except the splash; above, the grid takes over.
+// The PICK stamp sits on the poster: under the rank on phones; on wider screens next to the rank
+// on the splash, and at the bottom of the narrower posters, clear of the score's starburst.
 const LAYOUT: Record<
   Kind,
-  { panel: string; poster: string; initial: string; title: string; synopsis: string }
+  { panel: string; poster: string; initial: string; title: string; synopsis: string; pick: string }
 > = {
   splash: {
     panel: 'flex-col md:col-span-2 @3xl:row-span-2',
@@ -22,6 +24,7 @@ const LAYOUT: Record<
     initial: 'text-[88px] md:text-[150px]',
     title: 'text-[22px] md:text-[26px]',
     synopsis: 'line-clamp-4 md:line-clamp-5',
+    pick: 'md:top-3 md:left-[50px]',
   },
   wide: {
     panel: 'flex-row md:col-span-2',
@@ -29,6 +32,7 @@ const LAYOUT: Record<
     initial: 'text-[40px] md:text-[64px]',
     title: 'text-[16px] md:text-[18px]',
     synopsis: 'line-clamp-2 md:line-clamp-3',
+    pick: 'md:top-auto md:bottom-3',
   },
   small: {
     panel: 'flex-row md:flex-col',
@@ -36,6 +40,7 @@ const LAYOUT: Record<
     initial: 'text-[40px] md:text-[34px]',
     title: 'text-[16px]',
     synopsis: 'line-clamp-2',
+    pick: 'md:top-auto md:bottom-2',
   },
 };
 
@@ -89,9 +94,19 @@ export function Panel({ result, pick, index }: Props) {
           size={kind === 'small' ? 50 : 58}
           className="absolute right-0.5 bottom-0.5 md:top-1 md:right-1 md:bottom-auto"
         />
+        {pick && (
+          <span
+            className={`absolute top-[34px] left-2 -rotate-8 border-3 border-vermilion bg-panel px-2 py-0.5 font-display text-[14px] text-vermilion tracking-[0.08em] md:-rotate-9 md:px-2.5 md:py-[3px] md:text-[17px] ${layout.pick}`}
+          >
+            PICK
+          </span>
+        )}
       </div>
       <div className="flex min-w-0 flex-auto flex-col gap-1.5 px-3 pt-2.5 pb-3 md:px-3.5 md:pt-3 md:pb-3.5">
-        <h3 className={`font-extrabold leading-[1.2] ${layout.title}`}>{result.title}</h3>
+        <h3 className={`font-extrabold leading-[1.2] ${layout.title}`}>
+          {result.title}
+          {pick && <span className="sr-only"> — the advisor's pick</span>}
+        </h3>
         <p className="font-mono font-semibold text-[11px] text-muted uppercase leading-[1.45] tracking-[0.03em] md:text-[12px]">
           {facts.join(' · ')}
         </p>
@@ -111,11 +126,6 @@ export function Panel({ result, pick, index }: Props) {
           MyAnimeList ↗
         </a>
       </div>
-      {pick && (
-        <span className="absolute top-[34px] left-2 -rotate-8 border-3 border-vermilion bg-panel px-2 py-0.5 font-display text-[14px] text-vermilion tracking-[0.08em] md:top-3 md:left-[50px] md:-rotate-9 md:px-2.5 md:py-[3px] md:text-[17px]">
-          PICK<span className="sr-only"> — the advisor's pick</span>
-        </span>
-      )}
     </li>
   );
 }

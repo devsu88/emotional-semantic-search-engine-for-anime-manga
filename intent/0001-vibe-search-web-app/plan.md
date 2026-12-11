@@ -385,3 +385,21 @@ frontend/tests/ (Vitest)  frontend/e2e/ (Playwright + axe)
 - **Files not in the list above:** `lib/advisor.ts`, `lib/format.ts`, `lib/markdown.tsx`, `lib/options.ts` and `lib/theme.ts`. AskForm lives in `components/FollowUps.tsx`.
 - **The backend's index-missing message** now says to restart the server after `make ingest`, because the server opens the index only at startup.
 - **The visual comparison with the mock** happens with the screenshots of step 9.
+
+### Step 9 (2026-12-11)
+- **What runs.** `make e2e` builds the frontend, then Playwright starts the real server in offline mode on port 8199 and stops it with SIGTERM, so it removes its temporary fixture index. 47 tests in 4 files, about 80 s with 4 workers; three repeated runs had no flaky test.
+  - `search.spec.ts` covers the flows of spec §10.3, plus a rate-limited search, a missing index at page load and a query that is too short.
+  - `page.spec.ts` covers themes, the keyboard path, reduced motion and the font budget. Fonts on a full page come to 89 KB.
+  - `a11y.spec.ts` runs axe in 11 states at 1440 and 390 px, light and dark, and on every mood in both themes.
+  - `screens.spec.ts` saves 24 screenshots to `frontend/test-results/screens/`.
+- **Every test fails on a CSP violation, an error in the page, or a request to another site.** The posters of the invented titles get drawn stand-ins served at the CDN address, and one poster fails on purpose to show the placeholder.
+- **The CSP guard found a real violation.** When Zod (inside the AI SDK) builds its first object schema, it calls `new Function` to see whether eval is allowed, and that call alone breaks `script-src`. `src/lib/jitless.ts`, imported first by `main.tsx`, sets Zod's `jitless` option. The CSP stays without `'unsafe-eval'`.
+- **The scripted offline answer now arrives at a model's pace**, 40 ms per word, so that Stop and the streaming states can be exercised. Backend unit tests set the pause to 0.
+- **A second contrast pass.** axe cannot see the colour behind text on the paper grain and the screentones, so it reports that text as "incomplete". A second pass removes background images and checks contrast on the solid colours. The decorative sound effects are left out (WCAG 1.4.3 exempts decoration); the yellow ones are outlined in ink.
+- **Fixes from the screenshot review**, against the mock's markup (the canvas runtime is not available offline):
+  - On a wide panel the PICK stamp covered the score. The stamp now sits on the poster, at its bottom on wide and small panels from 761 px. The panel heading carries "— the advisor's pick" for screen readers.
+  - The phone header uses the mock's two rows, logotype with toggle and subtitle with mood. "VIBE SEARCH" no longer wraps.
+  - The ask box uses the mock's shorter placeholder, "Ask about these panels…".
+  - Genre counts in the dialog are read as "Sports 1", not "Sports1".
+  - The "Stopped." note has its own element.
+- **Vite's chunk-size warning is raised to 700 KB.** The single chunk is about 500 KB minified. The budget that counts, 200 KB gzipped, is still enforced by `check-budget.mjs`.

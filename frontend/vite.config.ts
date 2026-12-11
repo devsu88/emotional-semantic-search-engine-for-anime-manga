@@ -14,6 +14,9 @@ export default defineConfig({
     target: 'es2023',
     // Never inline assets as data: URIs: the CSP allows fonts only from 'self'.
     assetsInlineLimit: 0,
+    // The one chunk is about 500 KB minified. The budget that counts is gzipped (spec NFR-7), and
+    // scripts/check-budget.mjs enforces it; this only keeps Vite's generic warning out of the way.
+    chunkSizeWarningLimit: 700,
   },
   test: {
     environment: 'jsdom',

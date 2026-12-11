@@ -23,7 +23,7 @@ export function GenreStamp({ name, on, onToggle, count, tilt = 'left' }: StampPr
       className={`min-h-11 border-2 border-ink px-2.5 font-mono font-semibold text-[12px] uppercase tracking-[0.06em] ${pressed}`}
     >
       {name}
-      {count !== undefined && <span className="ml-1.5 font-normal opacity-80">{formatCount(count)}</span>}
+      {count !== undefined && <span className="font-normal opacity-80">{` ${formatCount(count)}`}</span>}
     </button>
   );
 }

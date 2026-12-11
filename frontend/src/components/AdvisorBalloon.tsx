@@ -70,7 +70,7 @@ export function AdvisorAnswer({ state, first, ranks, onStop, onRetry }: Props) {
       )}
       {stopped && (
         <p className="mt-3 flex flex-wrap items-center gap-3 text-[14px] text-muted">
-          {text !== '' && 'Stopped.'}
+          {text !== '' && <span>Stopped.</span>}
           <button type="button" onClick={onRetry} className={QUIET_BUTTON}>
             Try again
           </button>

@@ -13,7 +13,7 @@ endif
 
 PORT ?= 8000
 
-.PHONY: help setup node-ok lint format typecheck test build types types-check check ingest serve run
+.PHONY: help setup node-ok lint format typecheck test build types types-check check e2e ingest serve run
 
 help: ## List the targets
 	@grep -E '^[a-z-]+:.*## ' Makefile | awk 'BEGIN {FS = ":.*## "} {printf "  %-12s %s\n", $$1, $$2}'
@@ -59,7 +59,10 @@ types-check: node-ok ## Fail if the committed API types are stale
 		echo "API types are stale: run make types"; exit 1; \
 	fi
 
-check: lint typecheck test types-check build ## Everything CI runs: offline, no key needed
+check: lint typecheck test types-check build ## Lint, types, unit and API tests, build: offline, no key needed
+
+e2e: build ## Browser tests on the app in offline mode (ARGS="-g stop" etc.; screenshots in frontend/test-results/screens)
+	cd frontend && npx playwright test $(ARGS)
 
 ingest: ## Download the dataset and build the search index (needs the key; ARGS="--limit 50" etc.)
 	cd backend && uv run animevibe-ingest $(ARGS)

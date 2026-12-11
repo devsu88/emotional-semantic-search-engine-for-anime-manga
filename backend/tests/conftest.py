@@ -11,6 +11,7 @@ import pydantic_ai.models
 import pytest
 
 from animevibe import embeddings, index
+from animevibe.advisor import offline
 from animevibe.catalog import ingest
 from animevibe.config import OFFLINE_EMBEDDING_MODEL, Settings
 
@@ -61,6 +62,12 @@ def _clean_env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
     monkeypatch.delenv("ANIMEVIBE_OPENROUTER_API_KEY", raising=False)
     monkeypatch.delenv("ANIMEVIBE_OFFLINE", raising=False)
+
+
+@pytest.fixture(autouse=True)
+def _instant_scripted_answers(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The offline advisor streams at a model's pace for people and the e2e tests; here it need not."""
+    monkeypatch.setattr(offline, "WORD_DELAY_S", 0)
 
 
 FIXTURES_DIR = Path(__file__).resolve().parents[1] / "fixtures"

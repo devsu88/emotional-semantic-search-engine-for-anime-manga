@@ -79,7 +79,7 @@ export function AskForm({ left, maxLength, disabled, onAsk }: AskProps) {
         value={question}
         onChange={(event) => setQuestion(event.target.value)}
         maxLength={maxLength}
-        placeholder="Ask the advisor about these panels…"
+        placeholder="Ask about these panels…"
         className="min-h-[50px] min-w-0 flex-[1_1_220px] rounded-none border-3 border-ink bg-panel px-3 py-2.5 font-medium text-[16px] text-ink md:min-h-[52px] md:px-4 md:py-3 md:text-[17px] md:shadow-ink-4"
       />
       <button

@@ -1,9 +1,12 @@
 """Offline mode's advisor: a scripted model that cites the first two titles, in the question's language.
 
 It reads the catalog from the instructions, as a real model would, so offline runs exercise the
-whole chat path: the request checks, the catalog, the stream and the grounding check.
+whole chat path: the request checks, the catalog, the stream and the grounding check. Words arrive
+at about a model's pace, so the caret, Stop and the streaming states can be seen and tested end to
+end.
 """
 
+import asyncio
 import re
 from collections.abc import AsyncIterator
 from html import unescape
@@ -26,6 +29,9 @@ _ENGLISH_WORDS = (
 )
 _ENGLISH = frozenset(_ENGLISH_WORDS.split())
 _WORD = re.compile(r"[^\W\d_]+")
+
+# The pause before each word of a scripted answer. Unit tests set it to 0 (tests/conftest.py).
+WORD_DELAY_S = 0.04
 
 _TEXT = {
     "en": {
@@ -91,6 +97,7 @@ def scripted_answer(messages: list[ModelMessage], instructions: str | None) -> s
 async def _stream(messages: list[ModelMessage], info: AgentInfo) -> AsyncIterator[str]:
     answer = scripted_answer(messages, info.instructions)
     for word in re.findall(r"\S+\s*", answer):
+        await asyncio.sleep(WORD_DELAY_S)
         yield word
 
 
