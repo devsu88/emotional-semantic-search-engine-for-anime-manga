@@ -335,3 +335,11 @@ frontend/tests/ (Vitest)  frontend/e2e/ (Playwright + axe)
 - **The manifest carries the catalog summary**: genres with counts, year range, review counts and skipped rows by reason. `/api/meta` reads it without scanning the index.
 - **Mood prototypes arrive in this step**, in `moods.py`, because the ingest embeds them. Classification comes in step 5.
 - **Tests never read `backend/.env`**: an autouse fixture removes the env file from the settings, so a real key on the machine cannot reach a test.
+
+### Step 5 (2026-12-11)
+- **`search` returns results in the shape the browser receives.** Each `SearchResult` has the synopsis cut to 600 characters, no reviews, and similarity and combined rounded to 4 decimals, so the API only serializes them. `rank` is the position from 1; the spec's example shows Emma at 3, its place in the notebook's list.
+- **An unusable index fails before the query is embedded.** A missing or mismatched index therefore costs nothing.
+- **Chroma's synchronous calls run in a worker thread** (`asyncio.to_thread`), so a search never blocks the event loop.
+- **Query length limits (3–500) move to the API request model in step 6**, the module that enforces them.
+- **Notebook parity.** The test reproduces the notebook's formula at +0.6 on complete synthetic candidates. The notebook fills a missing score with 0 *before* MinMax; the spec leaves missing values out of the MinMax. The two agree whenever no value is missing.
+- **Offline moods.** With the hashing embedder, the six notebook queries and a cozy one get the expected mood through shared English words, while Italian queries stay neutral. The real embedder and τ are checked in step 11.

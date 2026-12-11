@@ -249,6 +249,10 @@ class SearchIndex:
             raise IndexMissingError
         return self._titles, self._moods
 
+    def ensure_ready(self) -> None:
+        """Raise the API error for a missing or mismatched index, before any money is spent on it."""
+        self._ready()
+
     def query_titles(self, vector: Vectors, where: Where | None, n: int = CANDIDATES) -> list[Candidate]:
         """The `n` titles nearest to `vector` among those that pass `where`, nearest first."""
         titles, _ = self._ready()

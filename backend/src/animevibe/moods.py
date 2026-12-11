@@ -4,13 +4,39 @@ The prototypes are embedded at ingest, with the document template, into the inde
 collection. A search's mood is the closest prototype's mood when it is close enough.
 """
 
-from typing import Literal
+import math
+from collections.abc import Iterable
+from typing import Literal, cast
 
 Mood = Literal["neutral", "melancholic", "epic", "romantic", "dark", "lighthearted", "cozy"]
 MOODS: tuple[Mood, ...] = ("neutral", "melancholic", "epic", "romantic", "dark", "lighthearted", "cozy")
 
 MOODS_VERSION = "moods-v1"
 """Recorded in the index manifest; change it whenever a prototype changes."""
+
+THRESHOLD = 0.30
+"""τ: the least similarity to a prototype that sets a mood. Calibrated on the golden set (step 11)."""
+MARGIN = 0.02
+"""How much the best mood must beat the runner-up by."""
+
+
+def classify(
+    similarities: Iterable[tuple[str, float]], threshold: float = THRESHOLD, margin: float = MARGIN
+) -> Mood:
+    """The mood of the closest prototype, if it is close enough and clearly ahead; else neutral."""
+    best: dict[str, float] = {}
+    for mood, similarity in similarities:
+        if mood in PROTOTYPES:
+            best[mood] = max(best.get(mood, -math.inf), similarity)
+    ranked = sorted(best.items(), key=lambda item: item[1], reverse=True)
+    if not ranked:
+        return "neutral"
+    mood, top = ranked[0]
+    runner_up = ranked[1][1] if len(ranked) > 1 else -math.inf
+    if top >= threshold and top - runner_up >= margin:
+        return cast("Mood", mood)
+    return "neutral"
+
 
 PROTOTYPES: dict[Mood, tuple[str, ...]] = {
     "melancholic": (
