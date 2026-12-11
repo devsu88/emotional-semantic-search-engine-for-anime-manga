@@ -26,6 +26,8 @@ class Settings(BaseSettings):
     """Run on the invented fixtures with a local embedder and a scripted advisor: no key, no network."""
 
     data_dir: Path = REPO_ROOT / "data"
+    fixtures_dir: Path = REPO_ROOT / "backend" / "fixtures"
+    """The invented catalog used by tests and offline mode."""
     static_dir: Path = REPO_ROOT / "frontend" / "dist"
 
     openrouter_base_url: str = "https://openrouter.ai/api/v1"

@@ -59,6 +59,15 @@ def _clean_env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("ANIMEVIBE_OFFLINE", raising=False)
 
 
+FIXTURES_DIR = Path(__file__).resolve().parents[1] / "fixtures"
+
+
+@pytest.fixture(scope="session")
+def fixtures_dir() -> Path:
+    """The invented catalog in the Kaggle files' format."""
+    return FIXTURES_DIR
+
+
 @pytest.fixture
 def settings(tmp_path: Path) -> Settings:
     """Offline settings with an empty data directory and no frontend build."""
