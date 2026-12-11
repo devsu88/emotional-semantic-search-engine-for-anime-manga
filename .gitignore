@@ -1,0 +1,28 @@
+# Secrets: the key lives in backend/.env, never in git (the template is backend/env.example).
+.env
+.env.*
+
+# Data: the Kaggle dataset and the built index (licence unknown, never committed).
+/data/
+
+# Eval runs: full answers may quote MyAnimeList text (metrics go in backend/evals/results/).
+/backend/evals/runs/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Node
+node_modules/
+/frontend/dist/
+/frontend/test-results/
+/frontend/playwright-report/
+/frontend/blob-report/
+/frontend/openapi-ts-error-*.log
+
+# Local tool settings
+.claude/settings.local.json
+.DS_Store

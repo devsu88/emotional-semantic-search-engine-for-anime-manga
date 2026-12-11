@@ -1,0 +1,72 @@
+{
+  "components": {
+    "schemas": {
+      "IndexInfo": {
+        "properties": {
+          "status": {
+            "enum": [
+              "ready",
+              "missing",
+              "model_mismatch"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "IndexInfo",
+        "type": "object"
+      },
+      "MetaResponse": {
+        "properties": {
+          "index": {
+            "$ref": "#/components/schemas/IndexInfo"
+          },
+          "titles": {
+            "title": "Titles",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "titles",
+          "index"
+        ],
+        "title": "MetaResponse",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "title": "Vibe Search API",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/meta": {
+      "get": {
+        "description": "What the UI must not hard-code. A stub until the index exists (build step 6).",
+        "operationId": "get_meta",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetaResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Meta"
+      }
+    }
+  },
+  "servers": [
+    {
+      "url": "/"
+    }
+  ]
+}

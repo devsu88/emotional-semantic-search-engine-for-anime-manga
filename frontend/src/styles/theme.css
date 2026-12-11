@@ -1,0 +1,78 @@
+/* Every design token of Vibe Search lives in this file (spec §7.1). */
+@import "tailwindcss";
+
+:root {
+  color-scheme: light;
+  --vs-paper: #f3ecdf;
+  --vs-panel: #fbf7ef;
+  --vs-ink: #15131a;
+  --vs-muted: #4e4857;
+  --vs-vermilion: #bf3219;
+  --vs-cobalt: #2448d6;
+  --vs-yellow: #f2c230;
+  --vs-rose: #c2255c;
+  --vs-moss: #276b44;
+  --vs-violet: #5b3a9e;
+  /* Text on accent fills: panel colour in light, ink colour in dark. */
+  --vs-on-accent: #fbf7ef;
+  --vs-accent: var(--vs-ink);
+  --vs-focus: var(--vs-cobalt);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --vs-paper: #17151c;
+  --vs-panel: #211e27;
+  --vs-ink: #f1e9da;
+  --vs-muted: #b9b0a2;
+  --vs-vermilion: #ff6b4a;
+  --vs-cobalt: #8ea2ff;
+  --vs-yellow: #f2c230;
+  --vs-rose: #ff7eaa;
+  --vs-moss: #6fcf97;
+  --vs-violet: #b79cff;
+  --vs-on-accent: #15131a;
+}
+
+@theme inline {
+  --color-*: initial;
+  --color-paper: var(--vs-paper);
+  --color-panel: var(--vs-panel);
+  --color-ink: var(--vs-ink);
+  --color-muted: var(--vs-muted);
+  --color-vermilion: var(--vs-vermilion);
+  --color-cobalt: var(--vs-cobalt);
+  --color-yellow: var(--vs-yellow);
+  --color-rose: var(--vs-rose);
+  --color-moss: var(--vs-moss);
+  --color-violet: var(--vs-violet);
+  --color-accent: var(--vs-accent);
+  --color-on-accent: var(--vs-on-accent);
+  --color-on-yellow: #15131a;
+
+  --font-display: "Dela Gothic One", "Archivo Variable", system-ui, sans-serif;
+  --font-sans: "Archivo Variable", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+
+  --shadow-hard: 4px 4px 0 var(--vs-ink);
+  --shadow-hard-sm: 2px 2px 0 var(--vs-ink);
+  --ease-snap: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@layer base {
+  html {
+    background-color: var(--vs-paper);
+    color: var(--vs-ink);
+    font-family: var(--font-sans);
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--vs-focus);
+    outline-offset: 3px;
+  }
+}

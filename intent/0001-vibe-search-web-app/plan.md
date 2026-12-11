@@ -307,3 +307,12 @@ frontend/tests/ (Vitest)  frontend/e2e/ (Playwright + axe)
   - `docker compose up --build` from a clean clone;
   - NFR-1 latency with real models;
   - the verifier's report against this plan.
+
+## Deviations found during implementation
+
+### Step 1 (2026-12-11)
+- **Env template name.** The template is `backend/env.example`, not `backend/.env.example`: this machine's tool permissions deny every path matching `.env*`, and the template needs no dot.
+- **Versions.** Some packages were released after the plan was checked: ty 1.4.0 and @ai-sdk/react 4.0.200 (which still uses ai 7.1.4). Two dev packages are added: @types/node 26.6.12, for the Node APIs in config files and scripts, and @testing-library/dom 10.4.2, a peer of Testing Library.
+- **Fonts.** Dela Gothic One loads only its Latin subsets. Fontsource's Japanese CSS for it is 36 KB gzip on its own, over the 30 KB CSS budget. Step 8 adds a subset font with only the glyphs the page uses.
+- **Browser for e2e.** Playwright 1.66 ships no Chromium build for Ubuntu 20.04, which this machine runs. Locally, `make e2e` drives the installed Google Chrome (`channel: 'chrome'`); CI uses Playwright's bundled Chromium.
+- **Hooks.** Both hooks were tested by feeding them simulated tool calls, in a throwaway git repo for the secrets guard. Claude Code loads project hooks when a session starts, so they take effect from the next one.
