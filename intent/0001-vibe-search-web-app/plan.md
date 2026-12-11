@@ -357,3 +357,13 @@ frontend/tests/ (Vitest)  frontend/e2e/ (Playwright + axe)
 - **Embedders have `aclose()`.** The server and the ingest CLI close their HTTP client.
 - **The chat limits live in `advisor/limits.py`.** `/api/meta` reports them now; step 7 enforces them there.
 - **New targets: `make serve PORT=…` and `make run`** (build, then serve). Startup stops with a one-line message when the key is missing online, or when the embedding model has no template.
+
+### Step 7 (2026-12-11)
+- **Timeouts use Pydantic AI's own deadlines, not the client's read timeout.** `first_event_timeout` 15 s bounds the first token and `request_timeout` 60 s the whole answer. Both span every retry by the openai client (2 retries, with backoff and jitter) and raise `ModelRequestTimeout`, which becomes the `timeout` code. `run_stream(timeout=)` would have reported an abort instead of an error, so it is not used.
+- **Only `on_error` is overridden** in the event stream subclass. It keeps the adapter's tool-call closeout and replaces the error text with a code: `upstream_rate_limited`, `upstream_error`, `timeout` or `internal`. These codes are `StreamErrorCode` in `errors.py`. The log records the failure's type and provider status, never its text.
+- **System messages from the browser are dropped by our code before the adapter sees them**, which keeps the adapter's warning out of the logs; the adapter still strips any left as a second guard. A conversation must end with a user message (422 `validation`), which `useChat` always does, including for `regenerate`.
+- **`/api/chat` is left out of the OpenAPI schema.** Its contract is the AI SDK protocol, held by the contract test. The generated types would describe it wrongly.
+- **The grounding check lives in `advisor/grounding.py`**, so the evals can reuse it. The request log line records cited uids, violations, whether a first answer cited 2–3 titles, tokens, cost (OpenRouter's `usage.cost`), finish reason and first-token latency.
+- **The instructions file carries its version** in a first-line comment (`advisor-v1`). The loader strips the comment and reads the version from it, so the version has one source.
+- **Pydantic AI's first-run banner is off** (`pydantic_ai.BANNER_ENABLED = False`), because the server owns stdout for JSON lines. Step 10 therefore needs no `PYDANTIC_AI_NO_BANNER` variable.
+- **`create_app(…, chat_model=…)` takes a replacement model.** Tests use it with `FunctionModel` streams.

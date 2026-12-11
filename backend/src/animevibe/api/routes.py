@@ -1,12 +1,18 @@
-"""The JSON routes: meta and search (spec §6). Chat arrives with the advisor."""
+"""The routes: meta, search and the advisor's chat stream (spec §6)."""
 
+import asyncio
+import time
 from typing import cast
 
 from fastapi import APIRouter, Request
+from fastapi.responses import StreamingResponse
+from pydantic import ValidationError
 
 from animevibe import search
 from animevibe.advisor import limits
-from animevibe.api.errors import ERROR_RESPONSES, MAX_BODY_BYTES
+from animevibe.advisor.agent import AdvisorDeps
+from animevibe.advisor.stream import SDK_VERSION, AdvisorAdapter, on_complete, timed
+from animevibe.api.errors import ERROR_RESPONSES, MAX_BODY_BYTES, describe_validation
 from animevibe.api.schemas import (
     QUERY_MAX_CHARS,
     QUERY_MIN_CHARS,
@@ -112,3 +118,34 @@ async def search_titles(body: SearchRequest, request: Request) -> SearchResponse
         results=outcome.results,
         timings_ms=Timings(**outcome.timings_ms),
     )
+
+
+@router.post("/chat", include_in_schema=False)
+async def chat(request: Request) -> StreamingResponse:
+    """The advisor's answer as an AI SDK UI message stream (spec §5, §6).
+
+    The body is the AI SDK chat request plus `uids`, the panels on the page. Everything is checked
+    before the stream starts, so request errors are plain HTTP errors; a failure after that is an
+    `error` chunk carrying a code.
+    """
+    shared = services(request)
+    shared.search_index.ensure_ready()
+    try:
+        adapter = await AdvisorAdapter.from_request(request, agent=shared.agent, sdk_version=SDK_VERSION)
+    except ValidationError as exc:
+        raise RequestInvalidError(describe_validation(exc.errors())) from None
+    run_input = adapter.run_input
+    run_input.messages = limits.without_system_messages(run_input.messages)
+    limits.check_conversation(run_input.messages)
+    uids = limits.check_uids(run_input.model_extra)
+    found = await asyncio.to_thread(shared.search_index.get_titles, uids)
+    if len(found) != len(uids):
+        msg = "uids: some titles are not in the index; run the search again"
+        raise RequestInvalidError(msg)
+    questions = sum(message.role == "user" for message in run_input.messages)
+    note(trigger=run_input.trigger, messages=len(run_input.messages), followup=questions - 1, uids=len(uids))
+    chunks = adapter.run_stream(
+        deps=AdvisorDeps(titles=[found[uid] for uid in uids]),
+        on_complete=on_complete(uids, first_answer=questions == 1),
+    )
+    return adapter.streaming_response(timed(chunks, time.perf_counter()))

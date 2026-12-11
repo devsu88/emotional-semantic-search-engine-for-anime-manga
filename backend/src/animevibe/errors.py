@@ -19,6 +19,9 @@ ErrorCode = Literal[
 ]
 """Every code an API error body can carry: the spec's table plus two for unknown routes and methods."""
 
+StreamErrorCode = Literal["upstream_rate_limited", "upstream_error", "timeout", "internal"]
+"""The text of an `error` chunk when a chat answer fails after its stream has started."""
+
 
 class AppError(Exception):
     code: ClassVar[ErrorCode] = "internal"

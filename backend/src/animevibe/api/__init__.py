@@ -8,6 +8,7 @@ from fastapi import FastAPI
 from fastapi.routing import APIRoute
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
+from pydantic_ai.models import Model
 
 from animevibe import __version__
 from animevibe.api import services
@@ -32,17 +33,19 @@ def _load_settings() -> Settings:
         sys.exit(f"animevibe cannot start: {reasons}")
 
 
-def create_app(settings: Settings | None = None, *, embedder: Embedder | None = None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None, *, embedder: Embedder | None = None, chat_model: Model | None = None
+) -> FastAPI:
     """Build the app. Run it with `uvicorn animevibe.api:create_app --factory`.
 
-    `embedder` replaces the configured one (tests use it to fake the provider).
+    `embedder` and `chat_model` replace the configured ones (tests use them to fake the provider).
     """
     settings = settings or _load_settings()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         configure_logging(settings.log_level)
-        app.state.services = await services.start(settings, embedder)
+        app.state.services = await services.start(settings, embedder, chat_model)
         try:
             yield
         finally:
