@@ -10,7 +10,7 @@ from pydantic_ai import Agent
 
 from animevibe import index
 from animevibe.advisor import grounding
-from animevibe.advisor.agent import AdvisorDeps
+from animevibe.advisor.agent import AdvisorDeps, reported_cost
 from animevibe.embeddings import Embedder
 from animevibe.moods import Mood
 from animevibe.search import Filters, SearchResult, search
@@ -130,7 +130,6 @@ class Bench:
         finished = time.perf_counter()
         answer = "".join(parts)
         checked = grounding.check(answer, page.uids, first_answer=True)
-        cost = details.get("cost")
         verdict = await self.judge.answer(inputs.query, page.results, answer)
         return AdvisorOutput(
             page=page,
@@ -140,7 +139,7 @@ class Bench:
             citation_count_ok=checked.citation_count_ok,
             first_token_ms=None if first is None else page.search_ms + _ms(first - started),
             answer_ms=_ms(finished - started),
-            answer_cost_usd=float(cost) if isinstance(cost, int | float) else None,
+            answer_cost_usd=reported_cost(details),
             input_tokens=usage.input_tokens,
             cache_read_tokens=usage.cache_read_tokens,
             output_tokens=usage.output_tokens,

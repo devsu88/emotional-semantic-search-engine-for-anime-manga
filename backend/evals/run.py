@@ -112,6 +112,7 @@ def embedder_for(model: str, settings: Settings) -> embeddings.Embedder:
         api_key=settings.api_key(),
         base_url=settings.openrouter_base_url,
         max_retries=embeddings.INTERACTIVE_RETRIES,
+        data_collection=settings.data_collection_for(model),
     )
 
 

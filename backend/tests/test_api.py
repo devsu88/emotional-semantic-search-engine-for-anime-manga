@@ -112,7 +112,10 @@ def test_meta_without_an_index(online_settings: Settings) -> None:
         meta = client.get("/api/meta").json()
     assert meta["index"] == {"status": "missing", "built_at": None, "partial": False}
     assert (meta["titles"], meta["genres"], meta["years"], meta["snapshot"]) == (0, [], None, None)
-    assert meta["models"]["embedding"] == "google/gemini-embedding-2"
+    assert meta["models"] == {
+        "chat": "nvidia/nemotron-3-ultra-550b-a55b:free",
+        "embedding": "nvidia/nemotron-3.5-embed-8b:free",
+    }
 
 
 # --- search -------------------------------------------------------------------------------------

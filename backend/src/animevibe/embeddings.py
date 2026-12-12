@@ -9,6 +9,7 @@ import asyncio
 import hashlib
 import math
 import re
+import time
 from collections import Counter, OrderedDict
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
@@ -20,12 +21,16 @@ import numpy.typing as npt
 import openai
 
 from animevibe.catalog.models import Title
-from animevibe.config import OFFLINE_EMBEDDING_MODEL, Settings
+from animevibe.config import OFFLINE_EMBEDDING_MODEL, DataCollection, Settings, base_model, is_free
 from animevibe.errors import UpstreamError, UpstreamRateLimitedError
 
 DOCUMENT_TEMPLATE = "doc-v1"
 QUERY_TEMPLATE = "query-v1"
 TIMEOUT_S = 10.0
+FREE_TIMEOUT_S = 65.0
+"""Free endpoints queue requests: OpenRouter gives up after 60 s, and on 2026-12-12 they took 40 to 60."""
+FREE_REQUESTS_PER_MINUTE = 20
+"""OpenRouter's cap on requests to a free (`:free`) model, whatever the account."""
 INTERACTIVE_RETRIES = 2
 INGEST_RETRIES = 5
 BATCH_SIZE = 64
@@ -95,13 +100,19 @@ TEMPLATES: dict[str, ModelTemplate] = {
     "qwen/qwen3-embedding-8b": ModelTemplate("qwen3-v1", _plain_document, _qwen_query),
     # Voyage prepends its own prompts from input_type.
     "mongodb/voyage-4": ModelTemplate("voyage-v1", _plain_document, _plain_query, input_type=True),
+    # Trained with "query: " and "passage: " prefixes, which NVIDIA's API adds from input_type
+    # (OpenRouter sends `document` as `passage`); without input_type retrieval accuracy drops.
+    "nvidia/nemotron-3.5-embed-8b": ModelTemplate(
+        "nemotron-v1", _plain_document, _plain_query, input_type=True
+    ),
     OFFLINE_EMBEDDING_MODEL: ModelTemplate("plain-v1", _plain_document, _plain_query),
 }
+"""By model slug without its variant suffix: `…:free` uses the template of `…`."""
 
 
 def template_for(model: str) -> ModelTemplate:
     try:
-        return TEMPLATES[model]
+        return TEMPLATES[base_model(model)]
     except KeyError:
         known = ", ".join(sorted(TEMPLATES))
         msg = f"no embedding template for {model!r}: add one to TEMPLATES in embeddings.py (known: {known})"
@@ -218,12 +229,30 @@ class _BaseEmbedder:
         """Release network resources; nothing to release by default."""
 
 
+class Pacer:
+    """Starts calls at least `interval` seconds apart, in arrival order."""
+
+    def __init__(self, interval: float) -> None:
+        self.interval = interval
+        self._next = 0.0
+        self._lock = asyncio.Lock()
+
+    async def wait(self) -> None:
+        async with self._lock:
+            now = time.monotonic()
+            start = max(now, self._next)
+            self._next = start + self.interval
+        if start > now:
+            await asyncio.sleep(start - now)
+
+
 class OpenRouterEmbedder(_BaseEmbedder):
     """OpenRouter's OpenAI-compatible embeddings endpoint, through the openai client.
 
     The client retries 429, 5xx, timeouts and connection errors with exponential backoff and jitter,
     honouring Retry-After; `max_retries` is INTERACTIVE_RETRIES for the API and INGEST_RETRIES for
-    the ingest.
+    the ingest. A free model gets FREE_TIMEOUT_S, and its requests start no faster than
+    FREE_REQUESTS_PER_MINUTE.
     """
 
     def __init__(
@@ -233,14 +262,17 @@ class OpenRouterEmbedder(_BaseEmbedder):
         api_key: str,
         base_url: str,
         max_retries: int,
+        data_collection: DataCollection = "deny",
         http_client: httpx2.AsyncClient | None = None,
     ) -> None:
         super().__init__(model)
+        self.data_collection = data_collection
+        self.pacer = Pacer(60.0 / FREE_REQUESTS_PER_MINUTE) if is_free(model) else None
         self._client = openai.AsyncOpenAI(
             api_key=api_key,
             base_url=base_url,
             max_retries=max_retries,
-            timeout=TIMEOUT_S,
+            timeout=FREE_TIMEOUT_S if is_free(model) else TIMEOUT_S,
             http_client=http_client,
         )
 
@@ -248,9 +280,11 @@ class OpenRouterEmbedder(_BaseEmbedder):
         await self._client.close()
 
     async def _embed(self, texts: list[str], input_type: InputType) -> EmbedResult:
-        extra: dict[str, object] = {"provider": {"data_collection": "deny"}}
+        extra: dict[str, object] = {"provider": {"data_collection": self.data_collection}}
         if self.template.input_type:
             extra["input_type"] = input_type
+        if self.pacer is not None:
+            await self.pacer.wait()
         try:
             response = await self._client.embeddings.create(
                 model=self.model, input=texts, encoding_format="float", extra_body=extra
@@ -326,4 +360,5 @@ def make_embedder(settings: Settings, *, max_retries: int) -> Embedder:
         api_key=settings.api_key(),
         base_url=settings.openrouter_base_url,
         max_retries=max_retries,
+        data_collection=settings.data_collection_for(settings.embedding_model),
     )

@@ -5,6 +5,7 @@ OpenRouter is replaced by an in-process transport: no request leaves the test.
 
 import asyncio
 import dataclasses
+import itertools
 import json
 import math
 from typing import Any
@@ -15,7 +16,7 @@ import pytest
 
 from animevibe import embeddings
 from animevibe.catalog.models import Title
-from animevibe.config import Settings
+from animevibe.config import DataCollection, Settings
 from animevibe.embeddings import Document, EmbedResult, HashingEmbedder, OpenRouterEmbedder
 from animevibe.errors import UpstreamError, UpstreamRateLimitedError
 
@@ -65,13 +66,17 @@ class FakeOpenRouter:
 
 
 def embedder_for(
-    fake: FakeOpenRouter, model: str = "google/gemini-embedding-2", retries: int = 2
+    fake: FakeOpenRouter,
+    model: str = "google/gemini-embedding-2",
+    retries: int = 2,
+    data_collection: DataCollection = "deny",
 ) -> OpenRouterEmbedder:
     return OpenRouterEmbedder(
         model,
         api_key="test-key",
         base_url="https://openrouter.test/api/v1",
         max_retries=retries,
+        data_collection=data_collection,
         http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(fake)),
     )
 
@@ -120,6 +125,61 @@ async def test_voyage_sends_input_type() -> None:
         ("document", ["Moonlit Duet\nA tender romance."]),
         ("query", ["something sad"]),
     ]
+
+
+async def test_nemotron_sends_plain_text_with_input_type() -> None:
+    fake = FakeOpenRouter()
+    embedder = embedder_for(fake, "nvidia/nemotron-3.5-embed-8b:free", data_collection="allow")
+    await embedder.embed_documents([Document("Moonlit Duet", "A tender romance.")])
+    await embedder.embed_query("something sad")
+    assert [(body["input_type"], body["input"]) for body in fake.bodies] == [
+        ("document", ["Moonlit Duet\nA tender romance."]),
+        ("query", ["something sad"]),
+    ]
+    assert all(body["provider"] == {"data_collection": "allow"} for body in fake.bodies)
+    assert all(body["model"] == "nvidia/nemotron-3.5-embed-8b:free" for body in fake.bodies)
+
+
+def test_a_free_variant_uses_the_template_of_its_model() -> None:
+    free, paid = "nvidia/nemotron-3.5-embed-8b:free", "nvidia/nemotron-3.5-embed-8b"
+    assert embeddings.template_for(free) is embeddings.template_for(paid)
+    assert embeddings.template_version(free) == "doc-v1+query-v1+nemotron-v1"
+
+
+def test_free_models_get_the_longer_timeout_and_a_pacer() -> None:
+    free = embedder_for(FakeOpenRouter(), "nvidia/nemotron-3.5-embed-8b:free")
+    paid = embedder_for(FakeOpenRouter())
+    assert (free._client.timeout, paid._client.timeout) == (embeddings.FREE_TIMEOUT_S, embeddings.TIMEOUT_S)
+    assert free.pacer is not None
+    assert free.pacer.interval == 60.0 / embeddings.FREE_REQUESTS_PER_MINUTE
+    assert paid.pacer is None
+
+
+async def test_a_free_model_spaces_its_requests() -> None:
+    fake = FakeOpenRouter()
+    embedder = embedder_for(fake, "nvidia/nemotron-3.5-embed-8b:free")
+    assert embedder.pacer is not None
+    embedder.pacer.interval = 0.05
+    started = asyncio.get_running_loop().time()
+    await embedder.embed_documents(docs(3 * embeddings.BATCH_SIZE))
+    assert len(fake.bodies) == 3
+    assert asyncio.get_running_loop().time() - started >= 0.1
+
+
+async def test_the_pacer_keeps_arrival_order_and_spacing() -> None:
+    pacer = embeddings.Pacer(0.02)
+    starts: list[tuple[int, float]] = []
+
+    async def call(number: int) -> None:
+        await pacer.wait()
+        starts.append((number, asyncio.get_running_loop().time()))
+
+    async with asyncio.TaskGroup() as group:
+        for number in range(4):
+            group.create_task(call(number))
+    assert [number for number, _ in starts] == [0, 1, 2, 3]
+    gaps = [later - earlier for (_, earlier), (_, later) in itertools.pairwise(starts)]
+    assert all(gap >= 0.015 for gap in gaps)
 
 
 async def test_key_travels_only_in_the_authorization_header() -> None:
@@ -315,3 +375,11 @@ def test_make_embedder_picks_by_mode() -> None:
     assert isinstance(online, OpenRouterEmbedder)
     assert online.model == "qwen/qwen3-embedding-8b"
     assert online._client.max_retries == 5
+    assert online.data_collection == "deny"
+
+
+def test_the_default_free_embedder_allows_data_collection() -> None:
+    online = embeddings.make_embedder(Settings(_env_file=None, openrouter_api_key="test-key"), max_retries=2)
+    assert isinstance(online, OpenRouterEmbedder)
+    assert online.model == "nvidia/nemotron-3.5-embed-8b:free"
+    assert online.data_collection == "allow"

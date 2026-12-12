@@ -6,7 +6,7 @@ the module that enforces them, not settings.
 """
 
 from pathlib import Path
-from typing import Self
+from typing import Literal, Self
 
 from pydantic import AliasChoices, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -19,6 +19,21 @@ OFFLINE_EMBEDDING_MODEL = "offline/feature-hashing"
 """The local, deterministic embedder of offline mode and tests (no network)."""
 OFFLINE_CHAT_MODEL = "offline/scripted"
 """The scripted advisor of offline mode and tests (no network)."""
+
+FREE_VARIANT = ":free"
+"""OpenRouter's suffix for a model's free variant."""
+
+DataCollection = Literal["allow", "deny"]
+
+
+def is_free(model: str) -> bool:
+    """A free variant: capped at 20 requests a minute and served by providers that may train on prompts."""
+    return model.endswith(FREE_VARIANT)
+
+
+def base_model(model: str) -> str:
+    """The slug without its variant suffix (`:free`, `:nitro`, ...): what templates and sampling follow."""
+    return model.partition(":")[0]
 
 
 class Settings(BaseSettings):
@@ -38,10 +53,14 @@ class Settings(BaseSettings):
     static_dir: Path = REPO_ROOT / "frontend" / "dist"
 
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
-    chat_model: str = "google/gemini-3.8-flash"
-    embedding_model: str = "google/gemini-embedding-2"
+    chat_model: str = "nvidia/nemotron-3-ultra-550b-a55b:free"
+    embedding_model: str = "nvidia/nemotron-3.5-embed-8b:free"
     judge_model: str = "anthropic/claude-sonnet-5.5"
     """Only used by the evals."""
+    data_collection: DataCollection | None = None
+    """OpenRouter's provider data policy (spec NFR-4, C-13). Unset: "deny" for paid models and
+    "allow" for free ones, whose only provider keeps prompts and may train on them, so "deny"
+    would leave them no provider at all. "deny" with a free model is refused at startup."""
 
     log_level: str = "INFO"
 
@@ -52,6 +71,23 @@ class Settings(BaseSettings):
             msg = "OPENROUTER_API_KEY is not set: put it in backend/.env, or run with ANIMEVIBE_OFFLINE=1"
             raise ValueError(msg)
         return self
+
+    @model_validator(mode="after")
+    def _free_models_need_data_collection(self) -> Self:
+        free = [model for model in (self.chat_model, self.embedding_model) if is_free(model)]
+        if not self.offline and self.data_collection == "deny" and free:
+            msg = (
+                f"{', '.join(free)}: free models run only on providers that may train on prompts, so"
+                ' ANIMEVIBE_DATA_COLLECTION="deny" leaves them none. Choose paid models or unset it.'
+            )
+            raise ValueError(msg)
+        return self
+
+    def data_collection_for(self, model: str) -> DataCollection:
+        """The `provider.data_collection` preference sent with every request to `model`."""
+        if self.data_collection is not None:
+            return self.data_collection
+        return "allow" if is_free(model) else "deny"
 
     @property
     def index_dir(self) -> Path:

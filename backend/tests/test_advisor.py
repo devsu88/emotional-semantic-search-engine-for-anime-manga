@@ -1,6 +1,7 @@
 """The advisor's parts: instructions, catalog block, grounding, error codes, the scripted model."""
 
 import pytest
+from pydantic_ai import Agent
 from pydantic_ai.exceptions import (
     ModelHTTPError,
     ModelRateLimitError,
@@ -26,6 +27,13 @@ def title(uid: int, **changes: object) -> Title:
     return Title(**values)  # ty: ignore[invalid-argument-type]
 
 
+def settings_of(advisor: Agent[agent.AdvisorDeps, str]) -> dict[str, object]:
+    """The model settings the agent was made with."""
+    chosen = advisor.model_settings
+    assert isinstance(chosen, dict)
+    return dict(chosen)
+
+
 def test_instructions_carry_their_version_and_the_rules() -> None:
     assert agent.PROMPT_VERSION == "advisor-v1"
     assert agent.INSTRUCTIONS.startswith("You are the advisor of Vibe Search")
@@ -34,8 +42,9 @@ def test_instructions_carry_their_version_and_the_rules() -> None:
 
 
 def test_model_settings_follow_the_spec() -> None:
-    settings = agent.model_settings()
+    settings = agent.model_settings("google/gemini-3.8-flash")
     assert (settings["max_tokens"], settings["temperature"]) == (700, 0.4)
+    assert "top_p" not in settings
     assert (settings["first_event_timeout"], settings["request_timeout"]) == (15.0, 60.0)
     assert settings["openrouter_reasoning"] == {"effort": "none"}
     assert settings["openrouter_usage"] == {"include": True}
@@ -43,13 +52,43 @@ def test_model_settings_follow_the_spec() -> None:
     assert settings["openrouter_cache_instructions"] is True
 
 
+@pytest.mark.parametrize(
+    "model", ["nvidia/nemotron-3-ultra-550b-a55b:free", "nvidia/nemotron-3-ultra-550b-a55b"]
+)
+def test_nemotron_samples_as_its_model_card_says(model: str) -> None:
+    settings = agent.model_settings(model, "allow")
+    assert (settings["temperature"], settings["top_p"]) == (1.0, 0.95)
+    assert settings["openrouter_reasoning"] == {"effort": "none"}
+    assert settings["openrouter_provider"] == {"data_collection": "allow"}
+
+
+def test_a_free_answer_costs_zero_and_no_usage_is_unknown() -> None:
+    assert agent.reported_cost({"cost": 0.0012, "is_byok": False}) == 0.0012
+    # A free model's usage: Pydantic AI drops its zero cost but keeps the rest of the block.
+    assert agent.reported_cost({"upstream_inference_cost": 0, "is_byok": False}) == 0.0
+    assert agent.reported_cost({"downstream_provider": "Nvidia"}) is None
+
+
 def test_online_agent_uses_openrouter_with_bounded_retries() -> None:
     settings = Settings(_env_file=None, offline=False, openrouter_api_key="test-key-advisor")
     advisor = agent.make_agent(settings)
     model = advisor.model
     assert isinstance(model, agent.OpenRouterModel)
-    assert model.model_name == "google/gemini-3.8-flash"
+    assert model.model_name == "nvidia/nemotron-3-ultra-550b-a55b:free"
     assert model.client.max_retries == agent.RETRIES
+    assert settings_of(advisor)["openrouter_provider"] == {"data_collection": "allow"}
+
+
+def test_a_paid_chat_model_asks_for_providers_that_do_not_collect_data() -> None:
+    settings = Settings(
+        _env_file=None,
+        offline=False,
+        openrouter_api_key="test-key-advisor",
+        chat_model="nvidia/nemotron-3-ultra-550b-a55b",
+        embedding_model="google/gemini-embedding-2",
+    )
+    chosen = settings_of(agent.make_agent(settings))
+    assert (chosen["openrouter_provider"], chosen["temperature"]) == ({"data_collection": "deny"}, 1.0)
 
 
 def test_catalog_keeps_page_order_and_leaves_out_missing_values() -> None:

@@ -442,3 +442,41 @@ frontend/tests/ (Vitest)  frontend/e2e/ (Playwright + axe)
 - **τ calibration.** For each case the run keeps the closest prototype's similarity for each mood. It then reports the accuracy for τ from 0.20 to 0.70 and margins from 0 to 0.05, with every τ that does best. Changing `THRESHOLD` waits for the owner.
 - **Gates that a run cannot measure show n/a.** This happens on a subset of cases, or when the provider reports no cost.
 - **Config.** pytest's `pythonpath` includes `backend/`, so the tests can import the evals. Ruff's `src` includes `.`, so `evals` sorts as first-party.
+
+### Owner decision: free NVIDIA models (2026-12-12)
+- **The owner set the default models** to `nvidia/nemotron-3-ultra-550b-a55b:free` for the advisor and `nvidia/nemotron-3.5-embed-8b:free` for search, in place of the spec's Gemini models. The C-1 and C-2 comparisons are not run.
+- **What their specs say.** Sources: OpenRouter's models and endpoints API, NVIDIA's API reference, the Hugging Face card and the technical report.
+  - **Nemotron 3 Ultra:** a hybrid Mamba-Transformer MoE, 550B parameters with 55B active.
+    - The free variant runs only on NVIDIA: 1M tokens of context, up to 65,536 out, no prompt caching.
+    - It accepts `reasoning`, `reasoning_effort`, `temperature`, `top_p`, `max_tokens`, `seed` and tools.
+    - Reasoning is on by default (effort `high`); `none` turns it off.
+    - The model card samples at temperature 1.0 and top_p 0.95 with reasoning on and off. NVIDIA advises against changing both.
+    - Italian is one of its ten languages.
+  - **Nemotron 3.5 Embed 8B:** only the free variant exists, and only NVIDIA serves it.
+    - 4,096 dimensions, L2-normalized. OpenRouter allows 32,768 tokens per input; NVIDIA's API says 10,240 and cuts the end.
+    - It was trained with `query: ` and `passage: ` prefixes. NVIDIA's API adds them from `input_type` and calls it required.
+    - OpenRouter forwards `input_type`, sending `document` as `passage`. It offers no `dimensions`.
+- **C-13 is flagged.** The only provider of both free endpoints, NVIDIA under its API Trial terms, keeps prompts and may train on them. On the chat endpoint OpenRouter may too.
+  - With `data_collection: "deny"`, OpenRouter answers 404 "No endpoints found matching your data policy (Free model training)".
+  - So the new setting `ANIMEVIBE_DATA_COLLECTION`, when unset, sends `allow` to free models and `deny` to paid ones (the judge included). Setting it to `deny` with a free model stops the server at startup.
+  - For free models this departs from NFR-4, as a consequence of the owner's choice.
+- **Settings.**
+  - Advisor: reasoning `none`. A per-model table in `advisor/agent.py` gives Nemotron temperature 1.0 and top_p 0.95; other models keep the spec's 0.4. Instruction caching stays on: Pydantic AI applies it only on Anthropic and Gemini routes.
+  - Embeddings: template `nemotron-v1`, plain text plus `input_type`.
+  - Templates and sampling look a model up without its variant suffix, so `…:free` and `…` share them.
+- **OpenRouter's free-tier limits:** 20 requests a minute to a free model, and 50 free requests a day, or 1,000 once $10 of credits have been bought (this account has 1,000).
+  - The embedder starts requests to a free model 3 s apart.
+  - It waits up to 65 s for each, because OpenRouter gives up after 60 s.
+- **Pydantic AI drops a zero cost.** It leaves `cost` out of the provider details when it is 0, so a free answer logged its cost as unknown. `reported_cost` reads usage without a cost as $0, for the log line and the evals.
+- **Measured on 2026-12-12**, with invented texts only (the fixture catalog, no MyAnimeList data):
+  - **Both models:** with `data_collection: "deny"`, the answer is 404 "No endpoints found matching your data policy (Free model training)".
+  - **Chat**, direct and through the app's agent:
+    - Reasoning `none` gave 0 reasoning tokens. The first token came in 1.0 to 1.1 s.
+    - A first answer of 224 tokens took 4.8 s. It was in Italian and cited two panels, with no grounding violation. It cost $0.
+  - **Embeddings:**
+    - The vectors have 4,096 dimensions and length 1.
+    - `query` and `document` give different vectors for the same text (cosine 0.83) and different token counts (13 and 14), so `input_type` reaches NVIDIA.
+    - In the probes, 5 of 8 requests ended with a 504 after 60 s. The other 3 took 41 to 59 s.
+    - Through the app, the fixture index (2 requests, 2,799 tokens) took 107 s. One search took 134 s, with at least one retry, and found the right mood (cozy 0.51, then lighthearted 0.31).
+  - **So with this embedding endpoint NFR-1 fails** (panels within 2 s). At this speed a full ingest of about 120 batches would take half an hour or more, with retries.
+- **Still open (step 11):** the full ingest, the evals and τ. They wait for the owner. The models cost nothing, but the judge does.

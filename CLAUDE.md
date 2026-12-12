@@ -31,6 +31,9 @@ reference: what to build, never how. Per-change artifacts: `intent/<id>-<slug>/{
 - The default `node` on this machine is 22, too old for Vite 8: the Makefile puts nvm's Node 26 first
   on PATH, so run frontend tools through make or with that PATH.
 - Generated files and lockfiles are not edited by hand (a project hook blocks it).
+- Free models (`…:free`, the defaults) run only on a provider that may train on prompts, so
+  `Settings.data_collection_for` sends `allow` for them and `deny` for paid ones. OpenRouter caps
+  them at 20 requests a minute, and the free embedder has taken up to a minute per request.
 
 ## Verifying your work
 Run `make check` before reporting a task done, and paste the tail of its output. If a test fails, fix

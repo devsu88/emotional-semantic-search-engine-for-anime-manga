@@ -26,7 +26,7 @@ from pydantic_ai.ui.vercel_ai.request_types import RequestData
 from pydantic_ai.ui.vercel_ai.response_types import BaseChunk, ErrorChunk, TextDeltaChunk
 
 from animevibe.advisor import grounding
-from animevibe.advisor.agent import PROMPT_VERSION, AdvisorDeps
+from animevibe.advisor.agent import PROMPT_VERSION, AdvisorDeps, reported_cost
 from animevibe.errors import StreamErrorCode
 from animevibe.logging import note
 
@@ -91,7 +91,7 @@ def on_complete(
             input_tokens=usage.input_tokens,
             cache_read_tokens=usage.cache_read_tokens,
             output_tokens=usage.output_tokens,
-            cost_usd=details.get("cost"),
+            cost_usd=reported_cost(details),
             finish_reason=result.response.finish_reason,
             cited=checked.cited,
             grounding_violations=checked.violations,
