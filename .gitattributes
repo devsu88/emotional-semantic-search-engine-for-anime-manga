@@ -1,0 +1,2 @@
+# Fixture CSVs copy the real files byte for byte, including \r\n inside quoted fields.
+backend/fixtures/*.csv -text

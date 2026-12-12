@@ -1,0 +1,691 @@
+{
+  "step": "retrieval",
+  "golden": "golden-v1",
+  "cases_run": 19,
+  "index": {
+    "build": "20261212T103027937655Z",
+    "embedding_model": "nvidia/nemotron-3.5-embed-1b:free",
+    "template_version": "doc-v1+query-v1+nemotron-v1",
+    "cleaning_version": "clean-v1",
+    "moods_version": "moods-v1",
+    "titles": 7543,
+    "partial": false
+  },
+  "popularity_default": 0.6,
+  "metrics": {
+    "precision_at_10": 0.5578947368421052,
+    "language_stability": 0.7333333333333334,
+    "notebook_parity": 3,
+    "mood_accuracy": 0.9473684210526315,
+    "search_ms_p95": 379,
+    "embed_cost_usd_mean": 0.0
+  },
+  "gates": [
+    {
+      "metric": "precision_at_10",
+      "value": 0.5578947368421052,
+      "rule": ">= 0.7",
+      "pass": false
+    },
+    {
+      "metric": "language_stability",
+      "value": 0.7333333333333334,
+      "rule": ">= 0.5",
+      "pass": true
+    },
+    {
+      "metric": "notebook_parity",
+      "value": 3,
+      "rule": ">= 3",
+      "pass": true
+    },
+    {
+      "metric": "mood_accuracy",
+      "value": 0.9473684210526315,
+      "rule": ">= 0.75",
+      "pass": true
+    },
+    {
+      "metric": "search_ms_p95",
+      "value": 379,
+      "rule": "<= 2000",
+      "pass": true
+    }
+  ],
+  "mood_calibration": {
+    "current": {
+      "threshold": 0.3,
+      "margin": 0.02,
+      "accuracy": 0.9473684210526315
+    },
+    "best": {
+      "accuracy": 1.0,
+      "margin": 0.02,
+      "thresholds": [
+        0.2,
+        0.21,
+        0.22,
+        0.23,
+        0.24
+      ]
+    }
+  },
+  "failures": [],
+  "cases": [
+    {
+      "name": "notebook-epic",
+      "language": "en",
+      "mood_expected": "epic",
+      "mood": "epic",
+      "uids": [
+        417,
+        33,
+        24455,
+        10218,
+        34577,
+        20973,
+        67,
+        30,
+        3784,
+        21843
+      ],
+      "fits": [
+        true,
+        true,
+        false,
+        true,
+        true,
+        false,
+        false,
+        true,
+        true,
+        true
+      ],
+      "precision": 0.7,
+      "search_ms": 252
+    },
+    {
+      "name": "notebook-melancholic",
+      "language": "en",
+      "mood_expected": "melancholic",
+      "mood": "melancholic",
+      "uids": [
+        1889,
+        9989,
+        28025,
+        975,
+        37451,
+        16009,
+        15037,
+        21431,
+        199,
+        12445
+      ],
+      "fits": [
+        false,
+        true,
+        false,
+        true,
+        true,
+        true,
+        false,
+        true,
+        true,
+        false
+      ],
+      "precision": 0.6,
+      "search_ms": 333
+    },
+    {
+      "name": "notebook-romcom",
+      "language": "en",
+      "mood_expected": "lighthearted",
+      "mood": "lighthearted",
+      "uids": [
+        4224,
+        35968,
+        24,
+        16353,
+        35413,
+        38483,
+        195,
+        26349,
+        34280,
+        32603
+      ],
+      "fits": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        false,
+        true,
+        true,
+        true
+      ],
+      "precision": 0.9,
+      "search_ms": 290
+    },
+    {
+      "name": "notebook-dark",
+      "language": "en",
+      "mood_expected": "dark",
+      "mood": "dark",
+      "uids": [
+        1889,
+        23133,
+        37451,
+        3002,
+        4981,
+        226,
+        22319,
+        790,
+        384,
+        369
+      ],
+      "fits": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "precision": 1.0,
+      "search_ms": 293
+    },
+    {
+      "name": "notebook-fantasy",
+      "language": "en",
+      "mood_expected": "lighthearted",
+      "mood": "lighthearted",
+      "uids": [
+        34541,
+        30831,
+        3466,
+        28121,
+        3401,
+        14513,
+        4884,
+        9982,
+        33204,
+        202
+      ],
+      "fits": [
+        true,
+        true,
+        false,
+        true,
+        true,
+        false,
+        false,
+        true,
+        false,
+        false
+      ],
+      "precision": 0.5,
+      "search_ms": 293
+    },
+    {
+      "name": "notebook-tearjerker",
+      "language": "en",
+      "mood_expected": "romantic",
+      "mood": "romantic",
+      "uids": [
+        345,
+        34822,
+        36793,
+        2924,
+        16782,
+        37999,
+        7647,
+        4224,
+        3467,
+        1689
+      ],
+      "fits": [
+        true,
+        false,
+        false,
+        false,
+        false,
+        false,
+        true,
+        false,
+        false,
+        false
+      ],
+      "precision": 0.2,
+      "search_ms": 307
+    },
+    {
+      "name": "notebook-epic-it",
+      "language": "it",
+      "mood_expected": "epic",
+      "mood": "epic",
+      "uids": [
+        417,
+        10218,
+        33,
+        24455,
+        3784,
+        34577,
+        20973,
+        30,
+        2759,
+        2772
+      ],
+      "fits": [
+        true,
+        true,
+        true,
+        false,
+        true,
+        true,
+        false,
+        true,
+        true,
+        true
+      ],
+      "precision": 0.8,
+      "search_ms": 280
+    },
+    {
+      "name": "notebook-melancholic-it",
+      "language": "it",
+      "mood_expected": "melancholic",
+      "mood": "melancholic",
+      "uids": [
+        1889,
+        9989,
+        28025,
+        975,
+        7662,
+        16009,
+        12445,
+        37451,
+        22319,
+        15037
+      ],
+      "fits": [
+        false,
+        true,
+        false,
+        true,
+        false,
+        true,
+        false,
+        true,
+        false,
+        false
+      ],
+      "precision": 0.4,
+      "search_ms": 291
+    },
+    {
+      "name": "notebook-romcom-it",
+      "language": "it",
+      "mood_expected": "lighthearted",
+      "mood": "lighthearted",
+      "uids": [
+        4224,
+        35413,
+        35968,
+        195,
+        24,
+        3455,
+        16353,
+        32901,
+        38483,
+        28819
+      ],
+      "fits": [
+        true,
+        false,
+        true,
+        false,
+        true,
+        true,
+        true,
+        false,
+        true,
+        false
+      ],
+      "precision": 0.6,
+      "search_ms": 290
+    },
+    {
+      "name": "notebook-dark-it",
+      "language": "it",
+      "mood_expected": "dark",
+      "mood": "dark",
+      "uids": [
+        3002,
+        37451,
+        7785,
+        28025,
+        33255,
+        790,
+        1889,
+        384,
+        2235,
+        13125
+      ],
+      "fits": [
+        true,
+        true,
+        false,
+        false,
+        false,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "precision": 0.7,
+      "search_ms": 296
+    },
+    {
+      "name": "notebook-fantasy-it",
+      "language": "it",
+      "mood_expected": "lighthearted",
+      "mood": "lighthearted",
+      "uids": [
+        3466,
+        34541,
+        14513,
+        30831,
+        28121,
+        4884,
+        3401,
+        202,
+        33204,
+        32887
+      ],
+      "fits": [
+        false,
+        true,
+        false,
+        true,
+        true,
+        false,
+        true,
+        false,
+        false,
+        false
+      ],
+      "precision": 0.4,
+      "search_ms": 348
+    },
+    {
+      "name": "notebook-tearjerker-it",
+      "language": "it",
+      "mood_expected": "romantic",
+      "mood": "romantic",
+      "uids": [
+        345,
+        34822,
+        7647,
+        16782,
+        4224,
+        2924,
+        37999,
+        32281,
+        14227,
+        24
+      ],
+      "fits": [
+        true,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ],
+      "precision": 0.1,
+      "search_ms": 292
+    },
+    {
+      "name": "cozy-food",
+      "language": "en",
+      "mood_expected": "cozy",
+      "mood": "cozy",
+      "uids": [
+        24031,
+        21273,
+        37033,
+        488,
+        750,
+        32547,
+        32828,
+        31498,
+        35540,
+        12815
+      ],
+      "fits": [
+        false,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        false,
+        true
+      ],
+      "precision": 0.8,
+      "search_ms": 379
+    },
+    {
+      "name": "heist",
+      "language": "en",
+      "mood_expected": "neutral",
+      "mood": "neutral",
+      "uids": [
+        1368,
+        1366,
+        1430,
+        14353,
+        4087,
+        1424,
+        1364,
+        1369,
+        781,
+        2966
+      ],
+      "fits": [
+        true,
+        false,
+        true,
+        false,
+        false,
+        true,
+        false,
+        true,
+        true,
+        false
+      ],
+      "precision": 0.5,
+      "search_ms": 281
+    },
+    {
+      "name": "sports",
+      "language": "en",
+      "mood_expected": "epic",
+      "mood": "neutral",
+      "uids": [
+        263,
+        32686,
+        28891,
+        691,
+        37965,
+        39026,
+        22135,
+        287,
+        20583,
+        18179
+      ],
+      "fits": [
+        true,
+        false,
+        true,
+        true,
+        true,
+        false,
+        true,
+        true,
+        true,
+        true
+      ],
+      "precision": 0.8,
+      "search_ms": 300
+    },
+    {
+      "name": "summer",
+      "language": "en",
+      "mood_expected": "melancholic",
+      "mood": "melancholic",
+      "uids": [
+        21557,
+        6791,
+        11433,
+        372,
+        1729,
+        2926,
+        11701,
+        14967,
+        440,
+        6219
+      ],
+      "fits": [
+        true,
+        false,
+        true,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        true
+      ],
+      "precision": 0.3,
+      "search_ms": 262
+    },
+    {
+      "name": "horror",
+      "language": "en",
+      "mood_expected": "dark",
+      "mood": "dark",
+      "uids": [
+        934,
+        1889,
+        11111,
+        11701,
+        2899,
+        16009,
+        32438,
+        7079,
+        369,
+        1281
+      ],
+      "fits": [
+        true,
+        true,
+        true,
+        true,
+        false,
+        false,
+        true,
+        true,
+        true,
+        true
+      ],
+      "precision": 0.8,
+      "search_ms": 292
+    },
+    {
+      "name": "absurd",
+      "language": "en",
+      "mood_expected": "lighthearted",
+      "mood": "lighthearted",
+      "uids": [
+        11843,
+        35330,
+        8857,
+        10521,
+        13139,
+        15809,
+        19815,
+        2605,
+        30831,
+        20847
+      ],
+      "fits": [
+        true,
+        true,
+        true,
+        false,
+        true,
+        false,
+        false,
+        false,
+        false,
+        false
+      ],
+      "precision": 0.4,
+      "search_ms": 278
+    },
+    {
+      "name": "like-your-name",
+      "language": "en",
+      "mood_expected": "neutral",
+      "mood": "neutral",
+      "uids": [
+        33958,
+        32876,
+        3808,
+        40960,
+        33085,
+        13431,
+        38632,
+        9998,
+        9878,
+        7048
+      ],
+      "fits": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        true,
+        false
+      ],
+      "precision": 0.1,
+      "search_ms": 283
+    }
+  ],
+  "judge": {
+    "model": "anthropic/claude-haiku-5.5",
+    "version": "judge-v2",
+    "cost_usd": 0.011173
+  },
+  "spend_usd": 0.011173,
+  "run": "2026-12-12T1040Z-retrieval-nvidia-nemotron-3.5-embed-1b-free"
+}

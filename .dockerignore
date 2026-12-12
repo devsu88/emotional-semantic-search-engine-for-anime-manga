@@ -1,0 +1,18 @@
+# The build context holds only what the image needs. Secrets, data/, the notebook and local
+# installs never reach it.
+*
+!backend/pyproject.toml
+!backend/uv.lock
+!backend/src/
+!backend/fixtures/
+!frontend/package.json
+!frontend/package-lock.json
+!frontend/index.html
+!frontend/tsconfig.json
+!frontend/vite.config.ts
+!frontend/public/
+!frontend/src/
+!frontend/scripts/check-budget.mjs
+**/__pycache__/
+**/.env
+**/.env.*

@@ -1,0 +1,448 @@
+/* Every design token of Vibe Search lives in this file (spec §7.1, §7.2). */
+@import "tailwindcss";
+
+/* Dela Gothic One's Japanese glyphs, cut down to the characters the page shows
+   (scripts/subset-font.mjs writes the file; tests/font.test.ts checks this range). */
+@font-face {
+  font-family: "Dela Gothic One";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../assets/fonts/dela-gothic-one-sfx.woff2") format("woff2");
+  unicode-range:
+    U+3053, U+3057, U+3063, U+3068, U+307B, U+308A, U+30A4, U+30AC, U+30AD, U+30B4, U+30B7, U+30C9, U+30EF,
+    U+30F3, U+30FC, U+60C5, U+611F, U+691C, U+7D22;
+}
+
+:root {
+  color-scheme: light;
+  --vs-paper: #f3ecdf;
+  --vs-panel: #fbf7ef;
+  --vs-ink: #15131a;
+  --vs-muted: #4e4857;
+  --vs-vermilion: #bf3219;
+  --vs-cobalt: #2448d6;
+  --vs-yellow: #f2c230;
+  --vs-rose: #c2255c;
+  --vs-moss: #276b44;
+  --vs-violet: #5b3a9e;
+  /* Text on accent fills: the panel colour in light, the ink colour in dark. */
+  --vs-on-accent: #fbf7ef;
+  --vs-grain: rgb(21 19 26 / 0.06);
+  --vs-hatch: rgb(21 19 26 / 0.16);
+  --vs-scrim: rgb(21 19 26 / 0.55);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --vs-paper: #17151c;
+  --vs-panel: #211e27;
+  --vs-ink: #f1e9da;
+  --vs-muted: #b9b0a2;
+  --vs-vermilion: #ff6b4a;
+  --vs-cobalt: #8ea2ff;
+  --vs-yellow: #f2c230;
+  --vs-rose: #ff7eaa;
+  --vs-moss: #6fcf97;
+  --vs-violet: #b79cff;
+  --vs-on-accent: #15131a;
+  --vs-grain: rgb(241 233 218 / 0.05);
+  --vs-hatch: rgb(241 233 218 / 0.16);
+  --vs-scrim: rgb(0 0 0 / 0.6);
+}
+
+/* Moods (spec §7.2): the page carries data-mood; each mood sets its accent and its screentone.
+   Screentones are CSS gradients at a 10-14 px pitch, drawn in the accent colour. */
+[data-mood] {
+  --vs-accent: var(--vs-ink);
+  --vs-accent-text: var(--vs-on-accent);
+  /* Underlines and the logotype's print shadow: vermilion while the mood is neutral (ink). */
+  --vs-accent-line: var(--vs-vermilion);
+  --vs-sfx-stroke: 0 transparent;
+  --vs-tone: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--vs-accent) 32%, transparent) 1.2px,
+    transparent 1.7px
+  );
+  --vs-tone-size: 10px 10px;
+}
+
+[data-mood="melancholic"] {
+  --vs-accent: var(--vs-cobalt);
+  --vs-accent-line: var(--vs-accent);
+  --vs-tone: repeating-linear-gradient(
+    104deg,
+    color-mix(in srgb, var(--vs-accent) 42%, transparent) 0 1.5px,
+    transparent 1.5px 12px
+  );
+  --vs-tone-size: auto;
+}
+
+[data-mood="epic"] {
+  --vs-accent: var(--vs-vermilion);
+  --vs-accent-line: var(--vs-accent);
+  --vs-tone: repeating-conic-gradient(
+    from 0deg at 50% 60%,
+    color-mix(in srgb, var(--vs-accent) 45%, transparent) 0deg 1.4deg,
+    transparent 1.4deg 7deg
+  );
+  --vs-tone-size: auto;
+}
+
+[data-mood="romantic"] {
+  --vs-accent: var(--vs-rose);
+  --vs-accent-line: var(--vs-accent);
+  --vs-tone:
+    radial-gradient(circle, color-mix(in srgb, var(--vs-accent) 50%, transparent) 1.6px, transparent 2.1px),
+    radial-gradient(circle, color-mix(in srgb, var(--vs-accent) 28%, transparent) 3px, transparent 3.6px);
+  --vs-tone-size: 14px 14px, 34px 34px;
+}
+
+[data-mood="dark"] {
+  --vs-accent: var(--vs-violet);
+  --vs-accent-line: var(--vs-accent);
+  --vs-tone:
+    repeating-linear-gradient(
+      45deg,
+      color-mix(in srgb, var(--vs-accent) 38%, transparent) 0 1px,
+      transparent 1px 7px
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      color-mix(in srgb, var(--vs-accent) 38%, transparent) 0 1px,
+      transparent 1px 7px
+    );
+  --vs-tone-size: auto;
+}
+
+[data-mood="lighthearted"] {
+  --vs-accent: var(--vs-yellow);
+  --vs-accent-text: #15131a;
+  --vs-accent-line: var(--vs-accent);
+  /* Yellow is a fill colour (1.4:1 on paper): sound effects in it get an ink outline. */
+  --vs-sfx-stroke: 1.5px var(--vs-ink);
+  --vs-tone: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--vs-accent) 80%, transparent) 2.2px,
+    transparent 2.8px
+  );
+  --vs-tone-size: 16px 16px;
+}
+
+[data-mood="cozy"] {
+  --vs-accent: var(--vs-moss);
+  --vs-accent-line: var(--vs-accent);
+  --vs-tone: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--vs-accent) 30%, transparent) 3.6px,
+    transparent 4.2px
+  );
+  --vs-tone-size: 22px 22px;
+}
+
+@theme inline {
+  --color-*: initial;
+  --color-paper: var(--vs-paper);
+  --color-panel: var(--vs-panel);
+  --color-ink: var(--vs-ink);
+  --color-muted: var(--vs-muted);
+  --color-vermilion: var(--vs-vermilion);
+  --color-cobalt: var(--vs-cobalt);
+  --color-yellow: var(--vs-yellow);
+  --color-rose: var(--vs-rose);
+  --color-moss: var(--vs-moss);
+  --color-violet: var(--vs-violet);
+  --color-accent: var(--vs-accent);
+  --color-on-accent: var(--vs-accent-text);
+  /* Text on vermilion action buttons, whatever the mood. */
+  --color-on-action: var(--vs-on-accent);
+  --color-accent-line: var(--vs-accent-line);
+  --color-focus: var(--vs-cobalt);
+  --color-scrim: var(--vs-scrim);
+  /* The score starburst is yellow in both themes, so its ink stays dark. */
+  --color-on-yellow: #15131a;
+
+  --font-display: "Dela Gothic One", "Archivo Variable", system-ui, sans-serif;
+  --font-sans: "Archivo Variable", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+
+  /* Hard offset shadows in ink; pressed controls drop to 2 px. */
+  --shadow-*: initial;
+  --shadow-ink-2: 2px 2px 0 var(--vs-ink);
+  --shadow-ink-3: 3px 3px 0 var(--vs-ink);
+  --shadow-ink-4: 4px 4px 0 var(--vs-ink);
+  --shadow-ink-5: 5px 5px 0 var(--vs-ink);
+  --shadow-ink-6: 6px 6px 0 var(--vs-ink);
+  --shadow-action-4: 4px 4px 0 var(--vs-vermilion);
+
+  /* One easing for everything that moves. */
+  --ease-snap: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-pop: vs-pop 0.35s var(--ease-snap) both;
+  --animate-spin-slow: vs-spin 90s linear infinite;
+  --animate-blink: vs-blink 1s steps(1) infinite;
+
+  /* At 760 px and below everything is one column; below 1000 px the search column sits on top. */
+  --breakpoint-*: initial;
+  --breakpoint-md: 47.5625rem;
+  --breakpoint-lg: 62.5rem;
+}
+
+@keyframes vs-pop {
+  from {
+    transform: scale(0.94);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@keyframes vs-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes vs-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+@utility tone {
+  background-image: var(--vs-tone);
+  background-size: var(--vs-tone-size);
+}
+
+@utility hatch {
+  background-image: repeating-linear-gradient(135deg, var(--vs-hatch) 0 2px, transparent 2px 9px);
+}
+
+@layer base {
+  html {
+    background-color: var(--vs-paper);
+    background-image: radial-gradient(var(--vs-grain) 0.9px, transparent 1.1px);
+    background-size: 6px 6px;
+    color: var(--vs-ink);
+    font-family: var(--font-sans);
+    /* Arriving results must not shift the page sideways when the scrollbar appears. */
+    scrollbar-gutter: stable;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--vs-cobalt);
+    outline-offset: 3px;
+  }
+
+  ::placeholder {
+    color: var(--vs-muted);
+    opacity: 1;
+  }
+
+  button:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+
+  input[type="range"] {
+    appearance: none;
+    width: 100%;
+    height: 30px;
+    margin: 0;
+    background: transparent;
+    color: var(--vs-ink);
+    cursor: pointer;
+  }
+
+  input[type="range"]::-webkit-slider-runnable-track {
+    height: 10px;
+    border: 2px solid currentColor;
+    background: transparent;
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    appearance: none;
+    width: 22px;
+    height: 22px;
+    margin-top: -8px;
+    border: 3px solid currentColor;
+    background: var(--vs-yellow);
+  }
+
+  input[type="range"]::-moz-range-track {
+    height: 8px;
+    border: 2px solid currentColor;
+    background: transparent;
+  }
+
+  input[type="range"]::-moz-range-thumb {
+    width: 16px;
+    height: 16px;
+    border: 3px solid currentColor;
+    border-radius: 0;
+    background: var(--vs-yellow);
+  }
+}
+
+@layer components {
+  /* The advisor's Markdown, rendered by src/lib/markdown.tsx. */
+  .vs-answer {
+    max-width: 74ch;
+    font-size: 17px;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+  }
+
+  .vs-answer p,
+  .vs-answer ul,
+  .vs-answer ol,
+  .vs-answer pre,
+  .vs-answer blockquote,
+  .vs-answer table {
+    margin: 0 0 12px;
+  }
+
+  .vs-answer h3,
+  .vs-answer h4 {
+    margin: 0 0 4px;
+    font-size: 21px;
+    font-weight: 800;
+    line-height: 1.3;
+  }
+
+  .vs-answer h4 {
+    font-size: 18px;
+  }
+
+  .vs-answer :is(h3, h4) + p {
+    margin-bottom: 14px;
+  }
+
+  .vs-answer > :last-child {
+    margin-bottom: 0;
+  }
+
+  .vs-answer a {
+    color: var(--vs-ink);
+    text-decoration-line: underline;
+    text-decoration-color: var(--vs-accent-line);
+    text-decoration-thickness: 3px;
+    text-underline-offset: 5px;
+  }
+
+  .vs-answer a:hover {
+    text-decoration-thickness: 5px;
+  }
+
+  .vs-answer ul,
+  .vs-answer ol {
+    padding-left: 1.4em;
+  }
+
+  .vs-answer ul {
+    list-style: square;
+  }
+
+  .vs-answer ol {
+    list-style: decimal;
+  }
+
+  .vs-answer li + li {
+    margin-top: 4px;
+  }
+
+  .vs-answer strong {
+    font-weight: 800;
+  }
+
+  .vs-answer code {
+    font-family: var(--font-mono);
+    font-size: 0.88em;
+  }
+
+  .vs-answer pre {
+    overflow-x: auto;
+    padding: 10px 12px;
+    border: 2px solid var(--vs-ink);
+    background-color: var(--vs-paper);
+    font-size: 15px;
+  }
+
+  .vs-answer blockquote {
+    padding-left: 12px;
+    border-left: 3px solid var(--vs-ink);
+  }
+
+  .vs-answer table {
+    display: block;
+    overflow-x: auto;
+    border-collapse: collapse;
+    font-size: 15px;
+  }
+
+  .vs-answer th,
+  .vs-answer td {
+    padding: 4px 8px;
+    border: 2px solid var(--vs-ink);
+    text-align: left;
+  }
+
+  .vs-answer hr {
+    margin: 14px 0;
+    border: 0;
+    border-top: 3px dashed var(--vs-ink);
+  }
+
+  /* The caret that blinks at the end of an answer while it streams. */
+  .vs-answer[aria-busy="true"]:empty::after,
+  .vs-answer[aria-busy="true"] > :last-child::after {
+    content: "";
+    display: inline-block;
+    width: 11px;
+    height: 22px;
+    margin-left: 4px;
+    vertical-align: -4px;
+    background-color: var(--vs-ink);
+    animation: var(--animate-blink);
+  }
+
+  .vs-pick {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 2px 6px;
+    vertical-align: 3px;
+    border: 2px solid var(--vs-vermilion);
+    color: var(--vs-vermilion);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: 0.1em;
+    transform: rotate(-4deg);
+  }
+
+  /* A panel the advisor's link jumped to keeps a visible ring, even after a mouse click. */
+  .vs-panel:focus {
+    outline: 3px solid var(--vs-cobalt);
+    outline-offset: 3px;
+  }
+}
+
+/* With reduced motion nothing moves: no pop-in, no turning lines, no blinking caret. */
+@media (prefers-reduced-motion: reduce) {
+  /* biome-ignore-start lint/complexity/noImportantStyles: reduced motion must win over every animation */
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+  /* biome-ignore-end lint/complexity/noImportantStyles: reduced motion must win over every animation */
+}

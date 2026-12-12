@@ -1,0 +1,720 @@
+{
+  "step": "advisor",
+  "golden": "golden-v1",
+  "cases_run": 19,
+  "index": {
+    "build": "20261212T103027937655Z",
+    "embedding_model": "nvidia/nemotron-3.5-embed-1b:free",
+    "template_version": "doc-v1+query-v1+nemotron-v1",
+    "cleaning_version": "clean-v1",
+    "moods_version": "moods-v1",
+    "titles": 7543,
+    "partial": false
+  },
+  "popularity_default": 0.0,
+  "metrics": {
+    "grounding": 1.0,
+    "picks": 0.9473684210526315,
+    "language": 1.0,
+    "explanations": 3.6315789473684212,
+    "unlinked_titles": 0.0,
+    "first_token_ms_p95": 1570,
+    "answer_ms_p95": 2995,
+    "cost_usd_mean": 0.0006748065789473684
+  },
+  "gates": [
+    {
+      "metric": "grounding",
+      "value": 1.0,
+      "rule": ">= 1",
+      "pass": true
+    },
+    {
+      "metric": "picks",
+      "value": 0.9473684210526315,
+      "rule": ">= 1",
+      "pass": false
+    },
+    {
+      "metric": "language",
+      "value": 1.0,
+      "rule": ">= 1",
+      "pass": true
+    },
+    {
+      "metric": "explanations",
+      "value": 3.6315789473684212,
+      "rule": ">= 4",
+      "pass": false
+    },
+    {
+      "metric": "first_token_ms_p95",
+      "value": 1570,
+      "rule": "<= 3000",
+      "pass": true
+    },
+    {
+      "metric": "cost_usd_mean",
+      "value": 0.0006748065789473684,
+      "rule": "<= 0.01",
+      "pass": true
+    }
+  ],
+  "failures": [],
+  "cases": [
+    {
+      "name": "notebook-epic",
+      "uids": [
+        10545,
+        1885,
+        40480,
+        417,
+        6090,
+        39675,
+        33,
+        13639,
+        2772,
+        10218
+      ],
+      "cited": [
+        33,
+        2772,
+        10218
+      ],
+      "violations": [],
+      "picks_ok": true,
+      "language_expected": "en",
+      "language": "en",
+      "score": 4,
+      "unlinked_titles": 0,
+      "first_token_ms": 1335,
+      "answer_ms": 2310,
+      "cost_usd": 0.000689675,
+      "tokens": {
+        "input": 4586,
+        "cache_read": 0,
+        "output": 233
+      }
+    },
+    {
+      "name": "notebook-melancholic",
+      "uids": [
+        1889,
+        975,
+        28025,
+        9989,
+        37451,
+        675,
+        16009,
+        789,
+        2965,
+        1965
+      ],
+      "cited": [
+        975,
+        1965,
+        789
+      ],
+      "violations": [],
+      "picks_ok": true,
+      "language_expected": "en",
+      "language": "en",
+      "score": 2,
+      "unlinked_titles": 0,
+      "first_token_ms": 1240,
+      "answer_ms": 1742,
+      "cost_usd": 0.00072355,
+      "tokens": {
+        "input": 5173,
+        "cache_read": 0,
+        "output": 154
+      }
+    },
+    {
+      "name": "notebook-romcom",
+      "uids": [
+        16608,
+        4224,
+        35968,
+        24,
+        16353,
+        38483,
+        35413,
+        105,
+        32603,
+        195
+      ],
+      "cited": [
+        35968,
+        4224,
+        16353
+      ],
+      "violations": [],
+      "picks_ok": true,
+      "language_expected": "en",
+      "language": "en",
+      "score": 4,
+      "unlinked_titles": 0,
+      "first_token_ms": 1240,
+      "answer_ms": 1894,
+      "cost_usd": 0.0007533,
+      "tokens": {
+        "input": 5387,
+        "cache_read": 0,
+        "output": 160
+      }
+    },
+    {
+      "name": "notebook-dark",
+      "uids": [
+        23133,
+        39584,
+        2261,
+        1889,
+        2356,
+        37451,
+        4981,
+        7511,
+        3002,
+        33783
+      ],
+      "cited": [
+        1889,
+        37451,
+        4981
+      ],
+      "violations": [],
+      "picks_ok": true,
+      "language_expected": "en",
+      "language": "en",
+      "score": 4,
+      "unlinked_titles": 0,
+      "first_token_ms": 1062,
+      "answer_ms": 2412,
+      "cost_usd": 0.000701425,
+      "tokens": {
+        "input": 4860,
+        "cache_read": 0,
+        "output": 188
+      }
+    },
+    {
+      "name": "notebook-fantasy",
+      "uids": [
+        3401,
+        34541,
+        3466,
+        20961,
+        40327,
+        38199,
+        40571,
+        33966,
+        5998,
+        30831
+      ],
+      "cited": [
+        34541,
+        5998,
+        40571
+      ],
+      "violations": [],
+      "picks_ok": true,
+      "language_expected": "en",
+      "language": "en",
+      "score": 4,
+      "unlinked_titles": 0,
+      "first_token_ms": 1285,
+      "answer_ms": 1576,
+      "cost_usd": 0.00060155,
+      "tokens": {
+        "input": 4177,
+        "cache_read": 0,
+        "output": 159
+      }
+    },
+    {
+      "name": "notebook-tearjerker",
+      "uids": [
+        345,
+        34822,
+        34537,
+        8560,
+        36793,
+        667,
+        3467,
+        2924,
+        13833,
+        3701
+      ],
+      "cited": [
+        345
+      ],
+      "violations": [],
+      "picks_ok": false,
+      "language_expected": "en",
+      "language": "en",
+      "score": 4,
+      "unlinked_titles": 0,
+      "first_token_ms": 1261,
+      "answer_ms": 1243,
+      "cost_usd": 0.000717675,
+      "tokens": {
+        "input": 5422,
+        "cache_read": 0,
+        "output": 80
+      }
+    },
+    {
+      "name": "notebook-epic-it",
+      "uids": [
+        40480,
+        1885,
+        417,
+        10545,
+        2772,
+        10218,
+        6090,
+        8855,
+        33027,
+        13639
+      ],
+      "cited": [
+        2772,
+        10218,
+        40480
+      ],
+      "violations": [],
+      "picks_ok": true,
+      "language_expected": "it",
+      "language": "it",
+      "score": 4,
+      "unlinked_titles": 0,
+      "first_token_ms": 952,
+      "answer_ms": 2364,
+      "cost_usd": 0.00068505,
+      "tokens": {
+        "input": 4609,
+        "cache_read": 0,
+        "output": 218
+      }
+    },
+    {
+      "name": "notebook-melancholic-it",
+      "uids": [
+        1889,
+        975,
+        28025,
+        9989,
+        7662,
+        789,
+        37451,
+        16009,
+        2965,
+        675
+      ],
+      "cited": [
+        975,
+        9989,
+        789
+      ],
+      "violations": [],
+      "picks_ok": true,
+      "language_expected": "it",
+      "language": "it",
+      "score": 4,
+      "unlinked_titles": 0,
+      "first_token_ms": 1110,
+      "answer_ms": 2251,
+      "cost_usd": 0.000766175,
+      "tokens": {
+        "input": 5214,
+        "cache_read": 0,
+        "output": 229
+      }
+    },
+    {
+      "name": "notebook-romcom-it",
+      "uids": [
+        4224,
+        16608,
+        35413,
+        195,
+        105,
+        35968,
+        24,
+        16353,
+        38483,
+        840
+      ],
+      "cited": [
+        35968,
+        4224,
+        24
+      ],
+      "violations": [],
+      "picks_ok": true,
+      "language_expected": "it",
+      "language": "it",
+      "score": 2,
+      "unlinked_titles": 0,
+      "first_token_ms": 1261,
+      "answer_ms": 2175,
+      "cost_usd": 0.000792175,
+      "tokens": {
+        "input": 5398,
+        "cache_read": 0,
+        "output": 235
+      }
+    },
+    {
+      "name": "notebook-dark-it",
+      "uids": [
+        3002,
+        2235,
+        20889,
+        37451,
+        975,
+        7511,
+        28991,
+        39584,
+        2261,
+        7785
+      ],
+      "cited": [
+        3002,
+        28991,
+        37451
+      ],
+      "violations": [],
+      "picks_ok": true,
+      "language_expected": "it",
+      "language": "it",
+      "score": 4,
+      "unlinked_titles": 0,
+      "first_token_ms": 1318,
+      "answer_ms": 2203,
+      "cost_usd": 0.00066405,
+      "tokens": {
+        "input": 4429,
+        "cache_read": 0,
+        "output": 221
+      }
+    },
+    {
+      "name": "notebook-fantasy-it",
+      "uids": [
+        3401,
+        3466,
+        34541,
+        40327,
+        20961,
+        5998,
+        33204,
+        115,
+        38199,
+        14513
+      ],
+      "cited": [
+        34541,
+        14513,
+        5998
+      ],
+      "violations": [],
+      "picks_ok": true,
+      "language_expected": "it",
+      "language": "it",
+      "score": 4,
+      "unlinked_titles": 0,
+      "first_token_ms": 1215,
+      "answer_ms": 2093,
+      "cost_usd": 0.00064655,
+      "tokens": {
+        "input": 4357,
+        "cache_read": 0,
+        "output": 204
+      }
+    },
+    {
+      "name": "notebook-tearjerker-it",
+      "uids": [
+        345,
+        34822,
+        667,
+        13833,
+        34537,
+        7647,
+        34823,
+        2924,
+        16782,
+        8560
+      ],
+      "cited": [
+        345,
+        2924,
+        16782
+      ],
+      "violations": [],
+      "picks_ok": true,
+      "language_expected": "it",
+      "language": "it",
+      "score": 2,
+      "unlinked_titles": 0,
+      "first_token_ms": 1041,
+      "answer_ms": 2076,
+      "cost_usd": 0.000781175,
+      "tokens": {
+        "input": 5322,
+        "cache_read": 0,
+        "output": 232
+      }
+    },
+    {
+      "name": "cozy-food",
+      "uids": [
+        750,
+        24031,
+        37033,
+        32547,
+        488,
+        31498,
+        21273,
+        3516,
+        35540,
+        30437
+      ],
+      "cited": [
+        37033,
+        750,
+        21273
+      ],
+      "violations": [],
+      "picks_ok": true,
+      "language_expected": "en",
+      "language": "en",
+      "score": 4,
+      "unlinked_titles": 0,
+      "first_token_ms": 1100,
+      "answer_ms": 1810,
+      "cost_usd": 0.00070255,
+      "tokens": {
+        "input": 4881,
+        "cache_read": 0,
+        "output": 185
+      }
+    },
+    {
+      "name": "heist",
+      "uids": [
+        1368,
+        1424,
+        1366,
+        7561,
+        1369,
+        1430,
+        1434,
+        15347,
+        12433,
+        2514
+      ],
+      "cited": [
+        1424,
+        1430,
+        2514
+      ],
+      "violations": [],
+      "picks_ok": true,
+      "language_expected": "en",
+      "language": "en",
+      "score": 4,
+      "unlinked_titles": 0,
+      "first_token_ms": 1570,
+      "answer_ms": 2241,
+      "cost_usd": 0.00059405,
+      "tokens": {
+        "input": 4013,
+        "cache_read": 0,
+        "output": 185
+      }
+    },
+    {
+      "name": "sports",
+      "uids": [
+        691,
+        263,
+        1186,
+        32686,
+        3870,
+        10999,
+        33031,
+        3568,
+        287,
+        39527
+      ],
+      "cited": [
+        263,
+        3568,
+        1186
+      ],
+      "violations": [],
+      "picks_ok": true,
+      "language_expected": "en",
+      "language": "en",
+      "score": 4,
+      "unlinked_titles": 0,
+      "first_token_ms": 1037,
+      "answer_ms": 1628,
+      "cost_usd": 0.000669425,
+      "tokens": {
+        "input": 4636,
+        "cache_read": 0,
+        "output": 180
+      }
+    },
+    {
+      "name": "summer",
+      "uids": [
+        6219,
+        1729,
+        6791,
+        21557,
+        372,
+        13283,
+        12119,
+        1692,
+        11433,
+        35673
+      ],
+      "cited": [
+        12119,
+        6219,
+        11433
+      ],
+      "violations": [],
+      "picks_ok": true,
+      "language_expected": "en",
+      "language": "en",
+      "score": 3,
+      "unlinked_titles": 0,
+      "first_token_ms": 1102,
+      "answer_ms": 1836,
+      "cost_usd": 0.000704175,
+      "tokens": {
+        "input": 4906,
+        "cache_read": 0,
+        "output": 182
+      }
+    },
+    {
+      "name": "horror",
+      "uids": [
+        1889,
+        934,
+        33761,
+        2899,
+        11111,
+        2965,
+        11701,
+        7079,
+        369,
+        16009
+      ],
+      "cited": [
+        11111,
+        934,
+        7079
+      ],
+      "violations": [],
+      "picks_ok": true,
+      "language_expected": "en",
+      "language": "en",
+      "score": 3,
+      "unlinked_titles": 0,
+      "first_token_ms": 1117,
+      "answer_ms": 2995,
+      "cost_usd": 0.0007708,
+      "tokens": {
+        "input": 4771,
+        "cache_read": 0,
+        "output": 349
+      }
+    },
+    {
+      "name": "absurd",
+      "uids": [
+        9883,
+        13139,
+        10406,
+        10003,
+        10607,
+        4742,
+        4737,
+        8857,
+        11843,
+        35330
+      ],
+      "cited": [
+        35330,
+        9883,
+        10003
+      ],
+      "violations": [],
+      "picks_ok": true,
+      "language_expected": "en",
+      "language": "en",
+      "score": 5,
+      "unlinked_titles": 0,
+      "first_token_ms": 1250,
+      "answer_ms": 1868,
+      "cost_usd": 0.000551425,
+      "tokens": {
+        "input": 3760,
+        "cache_read": 0,
+        "output": 163
+      }
+    },
+    {
+      "name": "like-your-name",
+      "uids": [
+        33958,
+        32876,
+        3808,
+        40960,
+        33085,
+        13431,
+        38632,
+        9998,
+        9878,
+        7048
+      ],
+      "cited": [
+        9878,
+        40960
+      ],
+      "violations": [],
+      "picks_ok": true,
+      "language_expected": "en",
+      "language": "en",
+      "score": 4,
+      "unlinked_titles": 0,
+      "first_token_ms": 1054,
+      "answer_ms": 1768,
+      "cost_usd": 0.00030655,
+      "tokens": {
+        "input": 1817,
+        "cache_read": 0,
+        "output": 159
+      }
+    }
+  ],
+  "advisor": {
+    "model": "openai/gpt-6-luna",
+    "prompt_version": "advisor-v1"
+  },
+  "judge": {
+    "model": "anthropic/claude-haiku-5.5",
+    "version": "judge-v2",
+    "cost_usd": 0.020247
+  },
+  "spend_usd": 0.033069,
+  "run": "2026-12-12T1325Z-advisor-openai-gpt-6-luna"
+}

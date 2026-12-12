@@ -1,0 +1,90 @@
+# The golden set of spec §10.2, in pydantic-evals' dataset format. Every case has an expected mood.
+# The notebook's six requests, the same six in Italian (twins, for language stability), and seven
+# more that the owner approved. Change it only with the owner: runs on different sets do not compare.
+name: golden-v1
+cases:
+  - name: notebook-epic
+    inputs:
+      query: "I want something truly epic and inspiring, that gives me a huge emotional and visual charge"
+    metadata: {language: en, mood: epic, twin: notebook-epic-it}
+  - name: notebook-melancholic
+    inputs:
+      query: "I'm looking for a melancholic, quiet, and reflective anime, maybe with a slightly mysterious or supernatural atmosphere"
+    metadata: {language: en, mood: melancholic, twin: notebook-melancholic-it}
+  - name: notebook-romcom
+    inputs:
+      query: "I need to unwind with a light, funny romantic comedy that makes me feel good"
+    metadata: {language: en, mood: lighthearted, twin: notebook-romcom-it}
+  - name: notebook-dark
+    inputs:
+      query: "Recommend something dark, psychological, a bit unsettling, that makes you think about human nature"
+    metadata: {language: en, mood: dark, twin: notebook-dark-it}
+  - name: notebook-fantasy
+    inputs:
+      query: "A carefree adventure in a colorful fantasy world, to dream a little"
+    metadata: {language: en, mood: lighthearted, twin: notebook-fantasy-it}
+  - name: notebook-tearjerker
+    inputs:
+      query: "a tear-jerking romantic story between a boy and a girl from different social classes"
+    metadata:
+      language: en
+      mood: romantic
+      twin: notebook-tearjerker-it
+      # The uids of the notebook's saved top ten for this request (its last cell).
+      notebook_top10: [5150, 22839, 345, 13833, 1689, 34822, 885, 30771, 36214, 756]
+
+  - name: notebook-epic-it
+    inputs:
+      query: "Voglio qualcosa di davvero epico e motivante, che mi dia una carica emotiva e visiva enorme"
+    metadata: {language: it, mood: epic, twin: notebook-epic}
+  - name: notebook-melancholic-it
+    inputs:
+      query: "Cerco un anime malinconico, quieto e riflessivo, magari con un'atmosfera un po' misteriosa o soprannaturale"
+    metadata: {language: it, mood: melancholic, twin: notebook-melancholic}
+  - name: notebook-romcom-it
+    inputs:
+      query: "Ho bisogno di staccare con una commedia romantica leggera e divertente che mi faccia stare bene"
+    metadata: {language: it, mood: lighthearted, twin: notebook-romcom}
+  - name: notebook-dark-it
+    inputs:
+      query: "Consigliami qualcosa di cupo, psicologico, un po' inquietante, che faccia riflettere sulla natura umana"
+    metadata: {language: it, mood: dark, twin: notebook-dark}
+  - name: notebook-fantasy-it
+    inputs:
+      query: "Un'avventura spensierata in un mondo fantasy colorato, per sognare un po'"
+    metadata: {language: it, mood: lighthearted, twin: notebook-fantasy}
+  - name: notebook-tearjerker-it
+    inputs:
+      query: "Una storia romantica strappalacrime tra un ragazzo e una ragazza di classi sociali diverse"
+    metadata: {language: it, mood: romantic, twin: notebook-tearjerker}
+
+  - name: cozy-food
+    inputs:
+      query: "something cozy and slow, slice of life with good food and friends"
+    metadata: {language: en, mood: cozy}
+  - name: heist
+    inputs:
+      query: "a clever heist or con-artist story full of twists"
+    metadata: {language: en, mood: neutral}
+  - name: sports
+    inputs:
+      query: "a sports anime that makes me want to train harder"
+    metadata: {language: en, mood: epic}
+  - name: summer
+    inputs:
+      query: "a bittersweet coming-of-age story set during one summer"
+    metadata: {language: en, mood: melancholic}
+  - name: horror
+    inputs:
+      query: "a creepy, slow-burn horror mystery in a small town"
+    metadata: {language: en, mood: dark}
+  - name: absurd
+    inputs:
+      query: "absurd, random comedy that doesn't need to make sense"
+    metadata: {language: en, mood: lighthearted}
+  # Names a title and no feeling, so the page stays neutral (spec C-3).
+  - name: like-your-name
+    inputs:
+      query: "like Your Name but less famous"
+      popularity: -0.6
+    metadata: {language: en, mood: neutral}
