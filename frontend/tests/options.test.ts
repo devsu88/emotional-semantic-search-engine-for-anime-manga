@@ -11,10 +11,10 @@ import {
 const options = (changes: Partial<SearchOptions>): SearchOptions => ({ ...DEFAULT_OPTIONS, ...changes });
 
 describe('toSearchRequest', () => {
-  test('defaults send no filters and the notebook popularity', () => {
+  test('defaults send no filters and ignore popularity', () => {
     expect(toSearchRequest('  a cozy show  ', DEFAULT_OPTIONS)).toEqual({
       query: 'a cozy show',
-      popularity: 0.6,
+      popularity: 0,
       filters: { genres: [], year_from: null, year_to: null, min_score: null },
     });
   });
@@ -58,8 +58,8 @@ test('clearing filters keeps the popularity', () => {
 });
 
 test.each([
-  [options({}), 'no filters · popularity +0.60'],
-  [options({ genres: ['Drama'], popularity: 0 }), '1 filter · popularity 0.00'],
+  [options({}), 'no filters · popularity 0.00'],
+  [options({ genres: ['Drama'], popularity: 0.6 }), '1 filter · popularity +0.60'],
   [
     options({ genres: ['Drama', 'Romance'], yearTo: '2001', minScore: 7, popularity: -1 }),
     '4 filters · popularity −1.00',

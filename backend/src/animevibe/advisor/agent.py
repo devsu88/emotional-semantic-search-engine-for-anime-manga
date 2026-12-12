@@ -23,7 +23,8 @@ MAX_TOKENS = 700
 
 @dataclass(frozen=True, slots=True)
 class Sampling:
-    temperature: float
+    temperature: float | None
+    """None: none is sent, for models that take no sampling parameters."""
     top_p: float | None = None
     """None: the provider's default."""
 
@@ -34,6 +35,9 @@ SAMPLING: dict[str, Sampling] = {
     # The model card samples at temperature 1.0 and top_p 0.95 with reasoning on and off, and the
     # NVIDIA API reference advises against changing both: these are the defaults, sent explicitly.
     "nvidia/nemotron-3-ultra-550b-a55b": Sampling(temperature=1.0, top_p=0.95),
+    # None of its providers on OpenRouter takes temperature or top_p, and Pydantic AI drops them
+    # with a warning, as for OpenAI's other reasoning models.
+    "openai/gpt-6-luna": Sampling(temperature=None),
 }
 """Sampling by model slug without its variant suffix."""
 
@@ -78,7 +82,6 @@ def model_settings(model: str, data_collection: DataCollection = "deny") -> Open
     sampling = SAMPLING.get(base_model(model), DEFAULT_SAMPLING)
     settings = OpenRouterModelSettings(
         max_tokens=MAX_TOKENS,
-        temperature=sampling.temperature,
         first_event_timeout=FIRST_EVENT_TIMEOUT_S,
         request_timeout=REQUEST_TIMEOUT_S,
         openrouter_reasoning={"effort": "none"},
@@ -86,6 +89,8 @@ def model_settings(model: str, data_collection: DataCollection = "deny") -> Open
         openrouter_provider={"data_collection": data_collection},
         openrouter_cache_instructions=True,
     )
+    if sampling.temperature is not None:
+        settings["temperature"] = sampling.temperature
     if sampling.top_p is not None:
         settings["top_p"] = sampling.top_p
     return settings

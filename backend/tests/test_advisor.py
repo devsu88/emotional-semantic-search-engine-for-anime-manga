@@ -62,6 +62,14 @@ def test_nemotron_samples_as_its_model_card_says(model: str) -> None:
     assert settings["openrouter_provider"] == {"data_collection": "allow"}
 
 
+def test_gpt_6_luna_gets_no_sampling_parameters() -> None:
+    settings = agent.model_settings("openai/gpt-6-luna")
+    assert "temperature" not in settings
+    assert "top_p" not in settings
+    assert (settings["max_tokens"], settings["openrouter_reasoning"]) == (700, {"effort": "none"})
+    assert settings["openrouter_provider"] == {"data_collection": "deny"}
+
+
 def test_a_free_answer_costs_zero_and_no_usage_is_unknown() -> None:
     assert agent.reported_cost({"cost": 0.0012, "is_byok": False}) == 0.0012
     # A free model's usage: Pydantic AI drops its zero cost but keeps the rest of the block.
@@ -74,9 +82,9 @@ def test_online_agent_uses_openrouter_with_bounded_retries() -> None:
     advisor = agent.make_agent(settings)
     model = advisor.model
     assert isinstance(model, agent.OpenRouterModel)
-    assert model.model_name == "nvidia/nemotron-3-ultra-550b-a55b:free"
+    assert model.model_name == "openai/gpt-6-luna"
     assert model.client.max_retries == agent.RETRIES
-    assert settings_of(advisor)["openrouter_provider"] == {"data_collection": "allow"}
+    assert settings_of(advisor)["openrouter_provider"] == {"data_collection": "deny"}
 
 
 def test_a_paid_chat_model_asks_for_providers_that_do_not_collect_data() -> None:
@@ -89,6 +97,17 @@ def test_a_paid_chat_model_asks_for_providers_that_do_not_collect_data() -> None
     )
     chosen = settings_of(agent.make_agent(settings))
     assert (chosen["openrouter_provider"], chosen["temperature"]) == ({"data_collection": "deny"}, 1.0)
+
+
+def test_a_free_chat_model_allows_data_collection() -> None:
+    settings = Settings(
+        _env_file=None,
+        offline=False,
+        openrouter_api_key="test-key-advisor",
+        chat_model="nvidia/nemotron-3-ultra-550b-a55b:free",
+    )
+    chosen = settings_of(agent.make_agent(settings))
+    assert (chosen["openrouter_provider"], chosen["temperature"]) == ({"data_collection": "allow"}, 1.0)
 
 
 def test_catalog_keeps_page_order_and_leaves_out_missing_values() -> None:

@@ -10,9 +10,15 @@ from animevibe.advisor.agent import PROMPT_VERSION
 from animevibe.advisor.context import catalog_block
 from animevibe.catalog.models import Review, Title
 from animevibe.config import OFFLINE_CHAT_MODEL
+from animevibe.embeddings import HashingEmbedder
+from animevibe.index import SearchIndex
 from animevibe.moods import MARGIN, THRESHOLD, Mood
+from animevibe.ranking import NOTEBOOK_POPULARITY
+from animevibe.search import Filters, search
 from evals import golden, judge, run
 from evals.evaluators import Gate, calibrate, gate_report, overlap, p95
+from evals.golden import Inputs
+from evals.tasks import Bench
 
 
 def test_the_golden_set_is_the_one_of_the_spec() -> None:
@@ -63,7 +69,7 @@ def test_calibration_finds_every_threshold_that_classifies_best() -> None:
         ({"dark": 0.33, "epic": 0.20}, "neutral"),
     ]
     calibration = calibrate(samples)
-    # At τ 0.30 the third case comes out dark; from 0.34 to 0.38 all three are right.
+    # Below 0.34 the third case comes out dark, as at the current τ; from 0.34 to 0.38 all three are right.
     assert calibration["current"] == {
         "threshold": THRESHOLD,
         "margin": MARGIN,
@@ -111,6 +117,22 @@ def test_a_dry_advisor_run_scores_the_scripted_answers(tmp_path: Path) -> None:
     assert results["advisor"] == {"model": OFFLINE_CHAT_MODEL, "prompt_version": PROMPT_VERSION}
     assert [len(case["cited"]) for case in results["cases"]] == [2, 2]
     assert all(line["output"]["answer"] not in text for line in runs)
+
+
+@pytest.mark.anyio
+async def test_notebook_parity_is_measured_at_the_notebook_slider(search_index: SearchIndex) -> None:
+    query = "something cozy with good food and kind friends"
+    embedder = HashingEmbedder()
+    stand_in = judge.Judge(judge.stand_in_judge())
+    default = await Bench(search_index, embedder, stand_in, popularity=0.0).retrieval(Inputs(query=query))
+    notebook = await search(
+        query, Filters(), NOTEBOOK_POPULARITY, embedder=embedder, search_index=search_index
+    )
+    assert default.notebook_uids == [result.uid for result in notebook.results]
+    assert default.notebook_uids != default.page.uids  # the slider moved the page
+    at_notebook = Bench(search_index, embedder, stand_in, popularity=NOTEBOOK_POPULARITY)
+    output = await at_notebook.retrieval(Inputs(query=query))
+    assert output.notebook_uids == output.page.uids == default.notebook_uids
 
 
 def test_the_slider_must_stay_in_range() -> None:

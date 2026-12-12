@@ -112,10 +112,7 @@ def test_meta_without_an_index(online_settings: Settings) -> None:
         meta = client.get("/api/meta").json()
     assert meta["index"] == {"status": "missing", "built_at": None, "partial": False}
     assert (meta["titles"], meta["genres"], meta["years"], meta["snapshot"]) == (0, [], None, None)
-    assert meta["models"] == {
-        "chat": "nvidia/nemotron-3-ultra-550b-a55b:free",
-        "embedding": "nvidia/nemotron-3.5-embed-1b:free",
-    }
+    assert meta["models"] == {"chat": "openai/gpt-6-luna", "embedding": "nvidia/nemotron-3.5-embed-1b:free"}
 
 
 # --- search -------------------------------------------------------------------------------------
@@ -127,7 +124,7 @@ def test_search_returns_ten_results_with_mood_and_timings(client: TestClient) ->
     body = response.json()
     assert set(body) == {"mood", "popularity", "results", "timings_ms"}
     assert body["mood"] == "cozy"
-    assert body["popularity"] == 0.6
+    assert body["popularity"] == 0.0  # popularity ignored unless asked for (spec C-8)
     assert len(body["results"]) == 10
     assert all(set(result) == RESULT_FIELDS for result in body["results"])
     assert [result["rank"] for result in body["results"]] == list(range(1, 11))

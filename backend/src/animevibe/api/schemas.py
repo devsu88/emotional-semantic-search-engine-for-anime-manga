@@ -8,14 +8,13 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_vali
 from animevibe.errors import ErrorCode
 from animevibe.index import GenreCount, IndexStatus
 from animevibe.moods import Mood
+from animevibe.ranking import DEFAULT_POPULARITY
 from animevibe.search import SearchResult
 
 QUERY_MIN_CHARS = 3
 QUERY_MAX_CHARS = 500
 YEAR_MIN = 1900
 YEAR_MAX = 2100
-DEFAULT_POPULARITY = 0.6
-"""The notebook's weights (spec §4.2)."""
 
 
 class Schema(BaseModel):

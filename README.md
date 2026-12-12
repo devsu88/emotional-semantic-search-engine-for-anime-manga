@@ -28,21 +28,26 @@ with a local embedder and a scripted advisor.
 
 ### Models
 
-The defaults are NVIDIA's free variants on OpenRouter: `nvidia/nemotron-3-ultra-550b-a55b:free`
-for the advisor (reasoning off, temperature 1.0 and top_p 0.95 as its model card advises) and
-`nvidia/nemotron-3.5-embed-1b:free` for search (2,048 dimensions, queries and documents marked with
-`input_type`). Override them with `ANIMEVIBE_CHAT_MODEL` and `ANIMEVIBE_EMBEDDING_MODEL`; a new
-embedding model needs a new `make ingest`. Free variants cost nothing, but:
+- **Advisor:** `openai/gpt-6-luna`, with reasoning off. An answer costs about $0.0007, and a
+  follow-up about the same page less, as its catalog comes from the provider's cache. In the evals
+  of 2026-12-12 it explained its picks best of the models tried: 3.6 to 4.05 out of 5 over four
+  runs, against 2.26 for NVIDIA's free `nvidia/nemotron-3-ultra-550b-a55b:free`, which often adds
+  details that are not in the catalog.
+- **Search:** NVIDIA's free `nvidia/nemotron-3.5-embed-1b:free` (2,048 dimensions, queries and
+  documents marked with `input_type`).
+
+Override them with `ANIMEVIBE_CHAT_MODEL` and `ANIMEVIBE_EMBEDDING_MODEL`; a new embedding model
+needs a new `make ingest`. Free variants (`…:free`) cost nothing, but:
 
 - **Privacy.** Their only provider, NVIDIA, keeps prompts and may train on them, so they work only
   if requests allow data collection. The app sends `data_collection: "allow"` to free models and
   `"deny"` to paid ones. To keep "deny" everywhere, set `ANIMEVIBE_DATA_COLLECTION=deny` and choose
-  paid models: with a free one the server refuses to start.
+  a paid embedding model: with a free one the server refuses to start.
 - **Limits.** OpenRouter allows 20 requests a minute to a free model, and 50 free requests a day
   (1,000 once you have bought $10 of credits). The app spaces its embedding requests 3 s apart.
-- **Speed.** On 2026-12-12 the free 1B embedder answered in under a second, and the chat model
-  started answering in 1 to 1.5 s. The free 8B embedder (`nvidia/nemotron-3.5-embed-8b:free`) took
-  40 to 60 s a request, and more than half of its requests timed out after 60 s.
+- **Speed.** On 2026-12-12 the free 1B embedder answered in under a second. The free 8B embedder
+  (`nvidia/nemotron-3.5-embed-8b:free`) took 40 to 60 s a request, and more than half of its
+  requests timed out after 60 s.
 
 ### With Docker
 

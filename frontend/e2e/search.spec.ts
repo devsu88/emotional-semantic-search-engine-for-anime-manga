@@ -47,8 +47,8 @@ test('a search draws ten panels in rank order, then the advisor picks two of the
   // Screen readers hear the PICK stamp in the title.
   expect(titles.slice(0, 3)).toEqual([
     "Teacup Hill Inn — the advisor's pick",
-    "Skybreaker Legend — the advisor's pick",
-    'Crimson Vanguard Zero',
+    "Seasons at Komorebi Farm — the advisor's pick",
+    'Letters to the Lighthouse Keeper',
   ]);
   const first = page.locator('#anime-900016');
   await expect(first).toContainText('2016 · 12 eps · ★ 8.01 · #2,780 popular');
@@ -67,23 +67,23 @@ test('a search draws ten panels in rank order, then the advisor picks two of the
   // FR-7: the first link to each title puts a PICK stamp on its panel and a badge in the balloon.
   await expect(firstAnswer(page).getByText(/^PICK · \d\d$/)).toHaveText(['PICK · 01', 'PICK · 02']);
   await expect(first).toContainText("the advisor's pick");
-  await expect(page.locator('#anime-900005')).toContainText("the advisor's pick");
-  await expect(page.locator('#anime-900004')).not.toContainText("the advisor's pick");
+  await expect(page.locator('#anime-900017')).toContainText("the advisor's pick");
+  await expect(page.locator('#anime-900007')).not.toContainText("the advisor's pick");
 
   // FR-9: the mood names itself and colours the page.
   await expect(page.getByRole('banner')).toContainText('Cozy');
   await expect(page.locator('[data-mood]')).toHaveAttribute('data-mood', 'cozy');
 
   // A citation scrolls to its panel and moves focus there.
-  await firstAnswer(page).getByRole('link', { name: 'Skybreaker Legend', exact: true }).click();
-  await expect(page.locator('#anime-900005')).toBeFocused();
+  await firstAnswer(page).getByRole('link', { name: 'Seasons at Komorebi Farm', exact: true }).click();
+  await expect(page.locator('#anime-900017')).toBeFocused();
 
   expect(searches).toHaveLength(1);
-  expect(searches[0]?.postDataJSON()).toMatchObject({ query: COZY, popularity: 0.6 });
+  expect(searches[0]?.postDataJSON()).toMatchObject({ query: COZY, popularity: 0 });
   expect(chats).toHaveLength(1);
   expect(chats[0]?.postDataJSON()).toMatchObject({
     trigger: 'submit-message',
-    uids: [900016, 900005, 900004, 900020, 900012, 900001, 900007, 900010, 900006, 900019],
+    uids: [900016, 900017, 900007, 900020, 900001, 900005, 900012, 900002, 900004, 900013],
   });
 });
 

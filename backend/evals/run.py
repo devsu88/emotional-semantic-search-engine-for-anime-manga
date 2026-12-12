@@ -30,6 +30,7 @@ from animevibe import embeddings, index
 from animevibe.advisor.agent import PROMPT_VERSION, aclose, make_agent
 from animevibe.catalog import ingest
 from animevibe.config import OFFLINE_EMBEDDING_MODEL, Settings
+from animevibe.ranking import DEFAULT_POPULARITY
 from evals import golden
 from evals.evaluators import (
     ADVISOR_GATES,
@@ -69,7 +70,7 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         sub.add_argument(
             "--popularity",
             type=float,
-            default=golden.DEFAULT_POPULARITY,
+            default=DEFAULT_POPULARITY,
             help="the slider for the cases that do not set it (default %(default)s)",
         )
         sub.add_argument(
@@ -125,7 +126,7 @@ class Files:
 def files_for(args: argparse.Namespace, models: str) -> Files:
     stamp = datetime.now(UTC).strftime("%Y-%m-%dT%H%MZ")
     stem = f"{stamp}-{args.step}-{re.sub(r'[^\w.-]+', '-', models)}"
-    if args.popularity != golden.DEFAULT_POPULARITY:
+    if args.popularity != DEFAULT_POPULARITY:
         stem += f"-popularity{args.popularity:+g}"
     if args.out is not None:
         return Files(args.out / f"{stem}.json", args.out / f"{stem}.jsonl")

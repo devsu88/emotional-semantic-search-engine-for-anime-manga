@@ -53,7 +53,7 @@ class Settings(BaseSettings):
     static_dir: Path = REPO_ROOT / "frontend" / "dist"
 
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
-    chat_model: str = "nvidia/nemotron-3-ultra-550b-a55b:free"
+    chat_model: str = "openai/gpt-6-luna"
     embedding_model: str = "nvidia/nemotron-3.5-embed-1b:free"
     judge_model: str = "anthropic/claude-haiku-5.5"
     """Only used by the evals. Not of the advisor's family, so it does not grade its own kind."""

@@ -11,8 +11,10 @@ export type SearchOptions = {
   popularity: number;
 };
 
-/** +0.60 reproduces the notebook's weights (spec FR-4). */
-export const DEFAULT_POPULARITY = 0.6;
+/** Popularity ignored: the evals judged it better than the notebook's weights (spec C-8). */
+export const DEFAULT_POPULARITY = 0;
+/** The notebook's weights, 0.3 / 0.1 / 0.6 (spec §4.2). */
+export const NOTEBOOK_POPULARITY = 0.6;
 
 export const DEFAULT_OPTIONS: SearchOptions = {
   genres: [],

@@ -62,7 +62,7 @@ export function result(rank: number, changes: Partial<SearchResult> = {}): Searc
 
 export const SEARCH: SearchResponse = {
   mood: 'cozy',
-  popularity: 0.6,
+  popularity: 0,
   results: Array.from({ length: 10 }, (_, index) => result(index + 1)),
   timings_ms: { embed: 1, query: 2, rank: 0, total: 3 },
 };

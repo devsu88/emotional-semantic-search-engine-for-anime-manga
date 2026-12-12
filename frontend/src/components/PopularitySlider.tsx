@@ -1,5 +1,5 @@
 import { formatSigned, popularityMeaning } from '../lib/format';
-import { DEFAULT_POPULARITY } from '../lib/options';
+import { NOTEBOOK_POPULARITY } from '../lib/options';
 
 /** −1 hidden gems, 0 ignore popularity, +1 mainstream, step 0.05 (spec FR-4). */
 export function PopularitySlider({ value, onChange }: { value: number; onChange: (value: number) => void }) {
@@ -32,7 +32,8 @@ export function PopularitySlider({ value, onChange }: { value: number; onChange:
         <span>Mainstream</span>
       </div>
       <p id="vs-popularity-hint" className="mt-1.5 text-[13px] text-muted leading-[1.45]">
-        {formatSigned(DEFAULT_POPULARITY)} reproduces the capstone notebook. Options apply to the next search.
+        {formatSigned(NOTEBOOK_POPULARITY)} reproduces the capstone notebook. Options apply to the next
+        search.
       </p>
     </div>
   );

@@ -607,3 +607,33 @@ frontend/tests/ (Vitest)  frontend/e2e/ (Playwright + axe)
   - the golden set's expected moods.
 
   No default changes before that.
+
+### Owner decision: GPT-6 Luna, slider 0, τ 0.22 (2026-12-12)
+- **Models:** `openai/gpt-6-luna` for the advisor (C-2); the free Nemotron Embed 1B stays for search (C-1).
+  - `advisor/agent.py` sends GPT-6 Luna no temperature: `Sampling.temperature` can now be None. Pydantic AI already dropped it, so the requests do not change; its warning goes.
+- **Slider default 0** (C-8), where FR-4 said +0.60.
+  - `ranking.DEFAULT_POPULARITY` holds it for the API schema and the evals; `ranking.NOTEBOOK_POPULARITY` keeps +0.6.
+  - The frontend sends 0 by default. The slider's hint still says that +0.60 reproduces the notebook.
+  - At 0, the e2e main flow's page has a different second title (invented, like all fixtures), so the scripted advisor picks that one.
+- **Notebook parity stays at +0.6** (§10.2).
+  - A retrieval run searches each case again at +0.6 when its own slider differs (`RetrievalOutput.notebook_uids`). The query's embedding comes from the cache.
+  - In the table above, the +0.3 and 0 rows measured parity at their own slider.
+- **τ 0.22** (`moods.THRESHOLD`), the middle of 0.20–0.24.
+  - Sports, which must get its mood, peaks at 0.247. The two cases that must stay neutral are kept there by the margin: their two best moods are 0.001 and 0.013 apart. "like Your Name" also falls under τ, at 0.217.
+  - Offline moods do not change: the Italian example's best similarity is 0.167.
+- **Retrieval on the new defaults:** precision@10 0.674 (the gate is 0.70), language stability 0.75, notebook parity 3 at +0.6, mood accuracy 1.0 (19 of 19), search p95 434 ms.
+- **Advisor (GPT-6 Luna, `advisor-v1`), two runs at each slider:**
+
+  | Slider | explanations (≥ 4) | picks (≥ 1) | first token p95 (≤ 3,000 ms) | cost per answer |
+  |---|---|---|---|---|
+  | 0, first run | 3.63 | 0.947 | 1,570 | $0.0007 |
+  | 0, again on the same pages | 4.00 | 1 | 2,413 | $0.0001 (cache) |
+  | +0.6, the run above | 4.05 | 0.947 | 1,607 | $0.0007 |
+  | +0.6, again | 4.05 | 0.895 | 1,882 | $0.0007 |
+
+  - Grounding and language are 1 in every run.
+  - On the same pages no answer came back word for word, and the cited titles matched in 8 of 19 cases. So one run's mean moves by up to 0.4.
+  - At 0 the pages hold less known titles: 23 of 190 have no review (11 at +0.6), and their synopses average 642 characters (789). That may explain part of the gap.
+  - Picks fails only on the two tear-jerkers, in 4 of 8 answers: the model recommends the one title on the page that fits. The judge scored those single picks from 3 to 5.
+  - One answer at 0 repeated its three picks twice; picks still counts three titles.
+- **Spend today:** $0.32 by OpenRouter's count, $0.10 of it for these four runs. Free requests: 593 of 1,000.

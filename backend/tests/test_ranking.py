@@ -6,7 +6,7 @@ import pytest
 
 from animevibe.catalog.models import Title
 from animevibe.index import Candidate
-from animevibe.ranking import normalize, rerank
+from animevibe.ranking import NOTEBOOK_POPULARITY, normalize, rerank
 
 
 def candidate(uid: int, similarity: float, score: float | None, popularity_rank: int) -> Candidate:
@@ -42,10 +42,10 @@ def notebook_combined(candidates: list[Candidate]) -> dict[int, float]:
 
 
 @pytest.mark.parametrize("seed", range(5))
-def test_default_slider_reproduces_the_notebook(seed: int) -> None:
+def test_the_notebook_slider_reproduces_the_notebook(seed: int) -> None:
     candidates = random_candidates(seed)
     expected = notebook_combined(candidates)
-    ranked = rerank(candidates, 0.6)
+    ranked = rerank(candidates, NOTEBOOK_POPULARITY)
     assert [item.combined for item in ranked] == pytest.approx([expected[item.title.uid] for item in ranked])
     assert [item.title.uid for item in ranked] == sorted(expected, key=lambda uid: -expected[uid])
 

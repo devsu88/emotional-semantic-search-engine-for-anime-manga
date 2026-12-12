@@ -289,7 +289,7 @@
             "$ref": "#/components/schemas/SearchFilters"
           },
           "popularity": {
-            "default": 0.6,
+            "default": 0.0,
             "description": "-1 hidden gems, 0 ignore popularity, +1 mainstream.",
             "maximum": 1.0,
             "minimum": -1.0,

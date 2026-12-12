@@ -118,7 +118,7 @@ def retrieval_metrics(rows: Sequence[Row]) -> dict[str, float | None]:
         if expected.twin is not None and expected.twin in uids
     }
     parity = [
-        overlap(output.page.uids, expected.notebook_top10)
+        overlap(output.notebook_uids, expected.notebook_top10)
         for _, expected, output in rows
         if expected.notebook_top10 is not None
     ]

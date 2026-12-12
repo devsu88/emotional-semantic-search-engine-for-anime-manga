@@ -117,7 +117,7 @@ test('a search draws ten panels, then the advisor picks two of them', async () =
 
   expect(searchCalls(calls)[0]?.body).toEqual({
     query: 'something cozy',
-    popularity: 0.6,
+    popularity: 0,
     filters: { genres: [], year_from: null, year_to: null, min_score: null },
   });
   const chat = chatCalls(calls)[0]?.body;

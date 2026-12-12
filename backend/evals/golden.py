@@ -11,8 +11,6 @@ from animevibe.moods import Mood
 from animevibe.search import RESULTS
 
 GOLDEN_FILE = Path(__file__).with_name("golden.yaml")
-DEFAULT_POPULARITY = 0.6
-"""The slider's default (spec C-8), for the cases that do not set one."""
 
 Language = Literal["en", "it"]
 

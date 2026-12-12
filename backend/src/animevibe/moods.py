@@ -14,8 +14,9 @@ MOODS: tuple[Mood, ...] = ("neutral", "melancholic", "epic", "romantic", "dark",
 MOODS_VERSION = "moods-v1"
 """Recorded in the index manifest; change it whenever a prototype changes."""
 
-THRESHOLD = 0.30
-"""τ: the least similarity to a prototype that sets a mood. Calibrated on the golden set (step 11)."""
+THRESHOLD = 0.22
+"""τ: the least similarity to a prototype that sets a mood. Calibrated on the golden set with the
+Nemotron Embed 1B (step 11): from 0.20 to 0.24 every case gets its mood."""
 MARGIN = 0.02
 """How much the best mood must beat the runner-up by."""
 

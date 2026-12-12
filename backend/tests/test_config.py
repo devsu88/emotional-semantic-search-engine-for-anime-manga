@@ -29,11 +29,13 @@ def test_variants() -> None:
     assert base_model(PAID_EMBEDDING) == PAID_EMBEDDING
 
 
-def test_the_defaults_are_the_free_nvidia_models() -> None:
+def test_the_defaults_are_gpt_6_luna_and_the_free_nvidia_embedder() -> None:
     settings = Settings(_env_file=None, openrouter_api_key=KEY)
-    assert (settings.chat_model, settings.embedding_model) == (FREE_CHAT, FREE_EMBEDDING)
+    assert (settings.chat_model, settings.embedding_model) == ("openai/gpt-6-luna", FREE_EMBEDDING)
     assert settings.judge_model == "anthropic/claude-haiku-5.5"
     assert settings.data_collection is None
+    assert settings.data_collection_for(settings.chat_model) == "deny"
+    assert settings.data_collection_for(settings.embedding_model) == "allow"
 
 
 def test_free_models_allow_data_collection_and_paid_ones_deny_it() -> None:

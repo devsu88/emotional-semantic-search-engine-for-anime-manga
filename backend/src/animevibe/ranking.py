@@ -10,6 +10,11 @@ SIMILARITY_WEIGHT = 0.75
 QUALITY_WEIGHT = 0.25
 CONSTANT_NORM = 0.5
 """What MinMax gives when every value is equal, as in the notebook."""
+DEFAULT_POPULARITY = 0.0
+"""The slider's default: popularity ignored, which the evals judged better than the notebook's
+weights (spec C-8)."""
+NOTEBOOK_POPULARITY = 0.6
+"""The slider value whose weights are the notebook's 0.3 / 0.1 / 0.6."""
 
 
 @dataclass(frozen=True, slots=True)

@@ -13,8 +13,9 @@ from animevibe.advisor import grounding
 from animevibe.advisor.agent import AdvisorDeps, reported_cost
 from animevibe.embeddings import Embedder
 from animevibe.moods import Mood
+from animevibe.ranking import DEFAULT_POPULARITY, NOTEBOOK_POPULARITY
 from animevibe.search import Filters, SearchResult, search
-from evals.golden import DEFAULT_POPULARITY, Inputs
+from evals.golden import Inputs
 from evals.judge import AnswerVerdict, Judge, Verdict
 
 
@@ -36,6 +37,8 @@ class Page(BaseModel):
 class RetrievalOutput(BaseModel):
     page: Page
     verdicts: list[Verdict]
+    notebook_uids: list[int]
+    """The top ten at the notebook's slider, where notebook parity is measured (spec §10.2)."""
 
     @property
     def fits(self) -> list[bool]:
@@ -87,8 +90,12 @@ class Bench:
     """The slider for the cases that do not set it."""
     agent: Agent[AdvisorDeps, str] | None = None
 
+    def slider(self, inputs: Inputs) -> float:
+        """The case's own slider, else the run's."""
+        return self.popularity if inputs.popularity is None else inputs.popularity
+
     async def page(self, inputs: Inputs) -> Page:
-        popularity = self.popularity if inputs.popularity is None else inputs.popularity
+        popularity = self.slider(inputs)
         outcome = await search(
             inputs.query, Filters(), popularity, embedder=self.embedder, search_index=self.search_index
         )
@@ -108,7 +115,23 @@ class Bench:
     async def retrieval(self, inputs: Inputs) -> RetrievalOutput:
         page = await self.page(inputs)
         verdicts = await self.judge.relevance(inputs.query, page.results)
-        return RetrievalOutput(page=page, verdicts=verdicts)
+        return RetrievalOutput(
+            page=page, verdicts=verdicts, notebook_uids=await self.notebook_uids(inputs, page)
+        )
+
+    async def notebook_uids(self, inputs: Inputs, page: Page) -> list[int]:
+        """The page's uids if it was searched at the notebook's slider, else another search's."""
+        if self.slider(inputs) == NOTEBOOK_POPULARITY:
+            return page.uids
+        # The embedder's cache answers the query: no second request.
+        outcome = await search(
+            inputs.query,
+            Filters(),
+            NOTEBOOK_POPULARITY,
+            embedder=self.embedder,
+            search_index=self.search_index,
+        )
+        return [result.uid for result in outcome.results]
 
     async def advisor(self, inputs: Inputs) -> AdvisorOutput:
         if self.agent is None:
