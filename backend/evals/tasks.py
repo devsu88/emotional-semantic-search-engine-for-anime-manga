@@ -130,7 +130,7 @@ class Bench:
         finished = time.perf_counter()
         answer = "".join(parts)
         checked = grounding.check(answer, page.uids, first_answer=True)
-        verdict = await self.judge.answer(inputs.query, page.results, answer)
+        verdict = await self.judge.answer(inputs.query, deps.titles, answer)
         return AdvisorOutput(
             page=page,
             answer=answer,

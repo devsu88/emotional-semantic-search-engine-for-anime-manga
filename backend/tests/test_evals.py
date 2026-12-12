@@ -7,6 +7,8 @@ from pathlib import Path
 import pytest
 
 from animevibe.advisor.agent import PROMPT_VERSION
+from animevibe.advisor.context import catalog_block
+from animevibe.catalog.models import Review, Title
 from animevibe.config import OFFLINE_CHAT_MODEL
 from animevibe.moods import MARGIN, THRESHOLD, Mood
 from evals import golden, judge, run
@@ -122,3 +124,16 @@ def test_the_judge_reasons_a_little_and_keeps_room_for_its_verdicts() -> None:
     assert settings.get("max_tokens") == judge.MAX_TOKENS
     assert judge.MAX_TOKENS >= 8000
     assert settings.get("openrouter_provider") == {"data_collection": "deny"}
+
+
+def test_the_answer_judge_reads_the_catalog_the_advisor_read() -> None:
+    moonlit = Title(
+        uid=900001, title="Moonlit Duet", synopsis="Two rival pianists share a practice room.",
+        genres=("Romance",), year=2004, episodes=12, score=7.5, popularity_rank=101, image_url=None,
+        reviews=(Review(score=9, text="The finale made me cry."),),
+    )  # fmt: skip
+    prompt = judge.answer_prompt("something sad", [moonlit], "[Moonlit Duet](#anime-900001): 12 episodes")
+    assert catalog_block([moonlit]) in prompt
+    assert 'episodes="12"' in prompt
+    assert "The finale made me cry." in prompt
+    assert judge.JUDGE_VERSION == "judge-v2"

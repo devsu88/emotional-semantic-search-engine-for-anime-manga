@@ -525,3 +525,16 @@ frontend/tests/ (Vitest)  frontend/e2e/ (Playwright + axe)
   
   Its providers take no temperature either.
 - **Estimated judge spend for step 11:** $0.02–0.04 for one retrieval and one advisor run, and under $0.15 with every extra run.
+
+### Step 11: the answer judge reads the advisor's catalog (2026-12-12)
+- **A test on two cases exposed the bug.** The answer judge scored the two answers 1 and 2, and called the episode counts, the years and a reviewer's words invented.
+  - The judge saw only each synopsis's 600-character excerpt.
+  - The advisor reads the catalog block: the synopsis to 900 characters, three reviews, the year, the episodes and the score.
+  - Spec §10.2 judges explanations as "based on synopsis or reviews".
+- **The judge now gets the advisor's own `catalog_block`, and its rubric says so.**
+  - A fact is supported when the entry's attributes, synopsis or reviews state it or plainly imply it, judged against the catalog alone.
+  - The version is now `judge-v2`.
+  - The relevance judge is unchanged: it sees what the page shows.
+- **The same two cases, retested, scored 3 and 2.** Both notes hold up against the index:
+  - One answer adds a content warning and a remark on pace that the catalog does not support.
+  - The other quotes "immensely relaxing" for Shirokuma Cafe. The phrase comes from a review of Binchou-tan, another title on the page.
