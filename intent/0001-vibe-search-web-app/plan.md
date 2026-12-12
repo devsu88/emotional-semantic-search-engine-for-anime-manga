@@ -581,19 +581,26 @@ frontend/tests/ (Vitest)  frontend/e2e/ (Playwright + axe)
   | Nemotron 3 Ultra free, `advisor-v1` | 2.26 | 0.947 | 1 | 1 | 1,832 | $0 |
   | the same, stricter prompt draft (not committed) | 2.33 | 0.944 | 1 | 1 | 2,437 | $0 |
   | GPT-5.6 Luna, `advisor-v1` | 3.79 | 1 | 1 | 1 | 1,671 | $0.0016 |
+  | GPT-6 Luna, `advisor-v1` | 4.05 | 0.947 | 1 | 1 | 1,607 | $0.0007 |
 
   - **Nemotron:** 15 of 19 answers state something their catalog entry does not.
     - Some details come from the model's own knowledge: runtimes, studios, composers, content warnings.
     - Some review quotes are carried over from another title.
     - Telling it not to, in the prompt draft, changed nothing. One case failed with a 502 from NVIDIA.
   - **Luna:** scores 4 on 15 cases. It loses points where the page holds only one fitting title (the two tear-jerkers) and on "like Your Name".
+  - **GPT-6 Luna** (asked for by the owner as `openai/gpt-6-luna-decisions`):
+    - That slug is a Decisions model: it serves OpenRouter's alpha `/api/alpha/decisions` (typed answers with their probabilities, no text), and `chat/completions` answers it with a 400. It cannot write the advisor's answer, so GPT-6 Luna, the model it serves, was evaluated instead.
+    - 6 cases score 5, 9 score 4. The Italian tear-jerker recommends only the one title on its page that fits, without saying that nothing else does: picks fails there. The English twin adds a second pick outside the request and scores 2.
+    - Reasoning `none` holds: the billed output tokens are the visible ones.
+    - The first answer pays the cache-write price on its input ($0.125 per million tokens instead of $0.10). A later request with the same page reads the cache at $0.01: the two cases repeated from a trial run cost $0.00014–0.00018.
+    - Pydantic AI warns that it drops `temperature`: it reads reasoning as on, because the setting is OpenRouter's and not `openai_reasoning_effort`. The model takes no temperature anyway.
 - **The judge varies between runs.**
   - Identical pages scored 0.589 and 0.558.
   - Two runs disagreed on whether one entry mentions an age gap.
   - So read differences under about 0.04 as noise.
-- **Spend today:** $0.18 by OpenRouter's count.
-  - The judge took about $0.14, the Qwen ingest $0.013, and Luna's answers $0.03.
-  - Free requests: 426 of the 1,000 a day.
+- **Spend today:** $0.22 by OpenRouter's count.
+  - The judge took about $0.16, the Qwen ingest $0.013, GPT-5.6 Luna's answers $0.03 and GPT-6 Luna's $0.015.
+  - Free requests: 458 of the 1,000 a day.
 - **Open for the owner:**
   - the embedder (C-1) and the chat model (C-2);
   - the slider default (C-8) and τ;
