@@ -21,7 +21,8 @@ from animevibe.search import SearchResult
 
 JUDGE_VERSION = "judge-v1"
 """Recorded with every run; change it whenever the instructions or the rubric change."""
-MAX_TOKENS = 2000
+MAX_TOKENS = 8000
+"""The judge's reasoning counts against it, and ten verdicts after it take about 400 tokens."""
 TIMEOUT_S = 120.0
 RETRIES = 3
 
@@ -91,9 +92,15 @@ def answer_prompt(query: str, results: Sequence[SearchResult], answer: str) -> s
 
 
 def model_settings() -> OpenRouterModelSettings:
+    """Little reasoning, a fixed sample where the route allows it, and providers that keep no data.
+
+    Sonnet 5.5, the default judge, always reasons on OpenRouter, at high effort unless told otherwise.
+    None of its providers takes `temperature`, so OpenRouter drops the 0: its verdicts can vary between runs.
+    """
     return OpenRouterModelSettings(
         max_tokens=MAX_TOKENS,
         temperature=0.0,
+        openrouter_reasoning={"effort": "low"},
         openrouter_usage={"include": True},
         openrouter_provider={"data_collection": "deny"},
     )

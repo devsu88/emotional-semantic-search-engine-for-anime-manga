@@ -9,7 +9,7 @@ import pytest
 from animevibe.advisor.agent import PROMPT_VERSION
 from animevibe.config import OFFLINE_CHAT_MODEL
 from animevibe.moods import MARGIN, THRESHOLD, Mood
-from evals import golden, run
+from evals import golden, judge, run
 from evals.evaluators import Gate, calibrate, gate_report, overlap, p95
 
 
@@ -114,3 +114,11 @@ def test_a_dry_advisor_run_scores_the_scripted_answers(tmp_path: Path) -> None:
 def test_the_slider_must_stay_in_range() -> None:
     with pytest.raises(SystemExit):
         run.parse_args(["retrieval", "--popularity", "2"])
+
+
+def test_the_judge_reasons_a_little_and_keeps_room_for_its_verdicts() -> None:
+    settings = judge.model_settings()
+    assert settings.get("openrouter_reasoning") == {"effort": "low"}
+    assert settings.get("max_tokens") == judge.MAX_TOKENS
+    assert judge.MAX_TOKENS >= 8000
+    assert settings.get("openrouter_provider") == {"data_collection": "deny"}

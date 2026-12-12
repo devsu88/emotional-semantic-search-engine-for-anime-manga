@@ -498,3 +498,14 @@ frontend/tests/ (Vitest)  frontend/e2e/ (Playwright + axe)
   - The advisor gave its first token in 1.4 s and a whole answer in 6.1 s, citing two panels with no grounding violation.
   - At the same time the free 8B endpoint was down: OpenRouter status −5, with 3% uptime over 30 minutes.
 - **`FREE_TIMEOUT_S` (65 s) still applies to every free model.** It only matters when a free endpoint queues.
+
+### Judge settings (2026-12-12)
+- **Checked against OpenRouter's data for Sonnet 5.5, the default judge, before step 11 spends anything:**
+  - Its reasoning cannot be turned off on OpenRouter, and its effort defaults to high. Reasoning counts against `max_tokens`, so the old 2,000 could leave no room for the ten verdicts (about 400 tokens).
+  - None of its five providers takes `temperature`: OpenRouter drops the 0, so its verdicts can vary between runs.
+  - It rejects a forced `tool_choice`. Pydantic AI 2.80 already falls back to `auto` for the output tool.
+- **So the judge now asks for low effort and allows 8,000 output tokens.** `temperature` 0 stays for judges that take it.
+- **Cost at today's prices,** for both runs: 38 calls and about 85,000 input tokens, with reasoning billed as output.
+  - With Sonnet 5.5 ($2 in, $10 out per million tokens): about $0.50–0.70. The spec estimated $1–2 a run.
+  - Claude Haiku 5.5 ($0.10 / $0.50) or DeepSeek V4.1 Flash 1017 ($0.15 / $0.60 list, $0.02–0.30 in on other providers) would cost a few cents.
+- **The owner asked about DeepSeek V4.1 Flash 1017 as the judge.** The choice is still open.
