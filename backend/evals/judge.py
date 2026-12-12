@@ -94,8 +94,8 @@ def answer_prompt(query: str, results: Sequence[SearchResult], answer: str) -> s
 def model_settings() -> OpenRouterModelSettings:
     """Little reasoning, a fixed sample where the route allows it, and providers that keep no data.
 
-    Sonnet 5.5, the default judge, always reasons on OpenRouter, at high effort unless told otherwise.
-    None of its providers takes `temperature`, so OpenRouter drops the 0: its verdicts can vary between runs.
+    Unless told otherwise, Claude Haiku 5.5 reasons at medium effort and Sonnet 5.5 at high (it cannot stop).
+    None of their providers takes `temperature`, so OpenRouter drops the 0: verdicts can vary between runs.
     """
     return OpenRouterModelSettings(
         max_tokens=MAX_TOKENS,

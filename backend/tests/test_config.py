@@ -32,6 +32,7 @@ def test_variants() -> None:
 def test_the_defaults_are_the_free_nvidia_models() -> None:
     settings = Settings(_env_file=None, openrouter_api_key=KEY)
     assert (settings.chat_model, settings.embedding_model) == (FREE_CHAT, FREE_EMBEDDING)
+    assert settings.judge_model == "anthropic/claude-haiku-5.5"
     assert settings.data_collection is None
 
 

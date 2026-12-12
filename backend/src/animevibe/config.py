@@ -55,8 +55,8 @@ class Settings(BaseSettings):
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
     chat_model: str = "nvidia/nemotron-3-ultra-550b-a55b:free"
     embedding_model: str = "nvidia/nemotron-3.5-embed-1b:free"
-    judge_model: str = "anthropic/claude-sonnet-5.5"
-    """Only used by the evals."""
+    judge_model: str = "anthropic/claude-haiku-5.5"
+    """Only used by the evals. Not of the advisor's family, so it does not grade its own kind."""
     data_collection: DataCollection | None = None
     """OpenRouter's provider data policy (spec NFR-4, C-13). Unset: "deny" for paid models and
     "allow" for free ones, whose only provider keeps prompts and may train on them, so "deny"

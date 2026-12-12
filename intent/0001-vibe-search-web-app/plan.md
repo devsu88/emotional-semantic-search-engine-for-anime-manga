@@ -509,3 +509,19 @@ frontend/tests/ (Vitest)  frontend/e2e/ (Playwright + axe)
   - With Sonnet 5.5 ($2 in, $10 out per million tokens): about $0.50–0.70. The spec estimated $1–2 a run.
   - Claude Haiku 5.5 ($0.10 / $0.50) or DeepSeek V4.1 Flash 1017 ($0.15 / $0.60 list, $0.02–0.30 in on other providers) would cost a few cents.
 - **The owner asked about DeepSeek V4.1 Flash 1017 as the judge.** The choice is still open.
+
+### Owner decision: Claude Haiku 5.5 as the judge (2026-12-12)
+- **The owner chose `anthropic/claude-haiku-5.5`** ($0.10 / $0.50 per million tokens). It was weighed against Sonnet 5.5 ($2 / $10) and DeepSeek V4.1 Flash 1017.
+- **Against DeepSeek:**
+  - It costs about the same.
+  - Its Artificial Analysis index is lower: 32 against Haiku's 37, as OpenRouter reports it.
+  - Over 40 providers serve it, most at fp4 or fp8, and OpenRouter picks among them by price on every call.
+  - Haiku runs the same weights on all five of its providers, and none of them trains on prompts.
+- **Haiku is not of the advisor's family** (Nemotron), so it does not grade its own kind. It is weaker than Sonnet (index 55), so its verdicts on borderline cases are less reliable. Read the gates' margins with that in mind.
+- **Settings unchanged:**
+  - low reasoning effort (Haiku would default to medium);
+  - 8,000 output tokens;
+  - `data_collection: deny`.
+  
+  Its providers take no temperature either.
+- **Estimated judge spend for step 11:** $0.02–0.04 for one retrieval and one advisor run, and under $0.15 with every extra run.
