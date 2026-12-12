@@ -547,3 +547,56 @@ frontend/tests/ (Vitest)  frontend/e2e/ (Playwright + axe)
   - Its warm-up search had just used the free tier's turn, so the first case waited out the pacer's 3 s spacing.
   - A fresh process's first search, measured on its own, took 477 ms.
 - **The harness now waits out the pacer after the warm-up.** It uses `Pacer.settle`, which waits without taking a turn.
+
+### Step 11: live run and evals (2026-12-12)
+- **Ingest with the free Nemotron Embed 1B:**
+  - 7,543 titles, 5,062 of them with reviews, as spec §3.2 counts.
+  - 1,224,750 tokens, $0.
+  - 7 min 26 s with the download, peak memory 646 MB.
+  - The index takes 154 MB, the Kaggle files 666 MB.
+- **Candidate build with `qwen/qwen3-embedding-8b`** (`--no-swap`, kept in `data/index/builds/`):
+  - 1,191,291 tokens, $0.013.
+  - 3 min 23 s, peak memory 1.04 GB.
+  - 4,096 dimensions.
+- **Checks already done:** the free endpoints' `data_collection` and vector sizes were checked live before (see the owner decisions above), so no `--limit 50` builds were made.
+- **Retrieval, 19 cases, judged by Haiku 5.5 (`judge-v2`):**
+
+  | Embedder, slider default | precision@10 (≥ 0.70) | language stability | notebook parity (≥ 3) | mood accuracy | search p95 (≤ 2,000 ms) |
+  |---|---|---|---|---|---|
+  | Nemotron 1B free, +0.6 | 0.558 | 0.733 | 3 | 0.947 | 379 |
+  | Nemotron 1B free, +0.3 | 0.663 | 0.700 | 2 | 0.947 | 998 |
+  | Nemotron 1B free, 0 | 0.684 | 0.750 | 3 | 0.947 | 407 |
+  | Qwen3 8B, +0.6 | 0.721 | 0.733 | 2 | 0.947 | 8,171 |
+  | Qwen3 8B, 0 | 0.742 | 0.650 | 2 | 1.000 | 3,010 |
+
+  - Lowering the slider helps both embedders (C-8).
+  - The two tear-jerker cases (a romance across social classes) stay at 0.1–0.4 everywhere: the pages hold romances without the class divide.
+  - "like Your Name" names a title without describing it, so the vector search finds noise: 0.1 with the 1B, 0.4–0.5 with Qwen.
+  - Qwen's latency varies by provider: a median of 0.7–2 s, with a slowest search of 3–8 s.
+- **τ calibration (1B):** 0.30 classifies 18 of 19 moods; `sports` falls to neutral. Any τ from 0.20 to 0.24 classifies all 19.
+- **Advisor, 19 cases on the 1B index:**
+
+  | Chat model | explanations (≥ 4) | picks (≥ 1) | grounding | language | first token p95 (≤ 3,000 ms) | cost per answer |
+  |---|---|---|---|---|---|---|
+  | Nemotron 3 Ultra free, `advisor-v1` | 2.26 | 0.947 | 1 | 1 | 1,832 | $0 |
+  | the same, stricter prompt draft (not committed) | 2.33 | 0.944 | 1 | 1 | 2,437 | $0 |
+  | GPT-5.6 Luna, `advisor-v1` | 3.79 | 1 | 1 | 1 | 1,671 | $0.0016 |
+
+  - **Nemotron:** 15 of 19 answers state something their catalog entry does not.
+    - Some details come from the model's own knowledge: runtimes, studios, composers, content warnings.
+    - Some review quotes are carried over from another title.
+    - Telling it not to, in the prompt draft, changed nothing. One case failed with a 502 from NVIDIA.
+  - **Luna:** scores 4 on 15 cases. It loses points where the page holds only one fitting title (the two tear-jerkers) and on "like Your Name".
+- **The judge varies between runs.**
+  - Identical pages scored 0.589 and 0.558.
+  - Two runs disagreed on whether one entry mentions an age gap.
+  - So read differences under about 0.04 as noise.
+- **Spend today:** $0.18 by OpenRouter's count.
+  - The judge took about $0.14, the Qwen ingest $0.013, and Luna's answers $0.03.
+  - Free requests: 426 of the 1,000 a day.
+- **Open for the owner:**
+  - the embedder (C-1) and the chat model (C-2);
+  - the slider default (C-8) and τ;
+  - the golden set's expected moods.
+
+  No default changes before that.
