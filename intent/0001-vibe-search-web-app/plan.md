@@ -653,3 +653,17 @@ frontend/tests/ (Vitest)  frontend/e2e/ (Playwright + axe)
     - a search in 1.0 s (0.96 s of it the embedding), with the right mood;
     - the answer's first token in 0.96 s, citing three panels;
     - no query text in the logs.
+- **Code review** (`/code-review` at level high, on the whole branch). REVIEW.md is not on `main` yet, so the reviewer used its default rules. Three findings:
+  - *Important, fixed:* a prune could delete a build that a running server or eval run still had open, once `current` had moved on twice since it started, or once after a `--no-swap` build.
+    - Whoever opens a build now holds a shared `flock` on its `.in-use` file until it closes it or exits. The prune deletes an old build only when it can lock that file for itself.
+    - `test_a_build_still_open_is_not_pruned` fails on the old code.
+  - *Important, fixed:* if `/api/meta` failed while the page loaded (the server still starting), follow-ups stayed off until a reload, because the missing limit read as no questions left.
+    - The empty page's error now offers "Try again", a search that succeeds asks for meta again, and the ask form shows no count until meta arrives.
+    - Two new Vitest cases fail on the old code.
+  - *Nit, not fixed:* the server answers any Host header, so a DNS-rebinding page could call `/api/chat` on the owner's key. An allow-list of hosts (127.0.0.1, localhost) would close it, but its error needs a place among the codes of spec §6. Left for a follow-up change.
+- **Verifier** (offline, on 99f9ec6): `make check` and `make e2e` passed, and about 100 HTTP checks of the Proof items and the neighbouring flows found three things:
+  - *Fixed:* with a built frontend, a wrong method on `/api/search` or `/api/chat` got the static files' 404, or a 405 with `Allow: GET, HEAD`, instead of 405 `method_not_allowed` with `Allow: POST`.
+    - The tests never built a frontend, so they missed it.
+    - The frontend is now mounted on everything but `/api`. `test_a_built_frontend_leaves_the_api_errors_alone` fails on the old code.
+  - *Recorded here:* besides the chunks spec §6 lists, the stream carries `start-step`, `message-metadata` and `finish-step`. The AI SDK client expects them, and the contract test in `test_chat.py` pins the sequence.
+  - *Fixed in the README:* a full ingest makes about 120 requests to the free embedder, more than the 50 free requests a day that OpenRouter allows before $10 of credits are bought.

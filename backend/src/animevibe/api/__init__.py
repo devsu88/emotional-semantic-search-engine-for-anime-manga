@@ -9,6 +9,8 @@ from fastapi.routing import APIRoute
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 from pydantic_ai.models import Model
+from starlette.routing import Match, Mount
+from starlette.types import Scope
 
 from animevibe import __version__
 from animevibe.api import services
@@ -23,6 +25,17 @@ from animevibe.logging import configure_logging
 def _operation_id(route: APIRoute) -> str:
     """Name operations after their handler, so the generated TypeScript types read well."""
     return route.name
+
+
+class FrontendMount(Mount):
+    """The built frontend at /, minus /api: a wrong method on an API route then gets the router's
+    405 with its Allow header, not the static files' 404 (spec §6)."""
+
+    def matches(self, scope: Scope) -> tuple[Match, Scope]:
+        path = scope.get("path", "")
+        if path == "/api" or path.startswith("/api/"):
+            return Match.NONE, {}
+        return super().matches(scope)
 
 
 def _load_settings() -> Settings:
@@ -65,5 +78,6 @@ def create_app(
     app.add_middleware(RequestMiddleware)
     app.include_router(router)
     if settings.static_dir.is_dir():
-        app.mount("/", StaticFiles(directory=settings.static_dir, html=True), name="static")
+        frontend = StaticFiles(directory=settings.static_dir, html=True)
+        app.router.routes.append(FrontendMount("/", app=frontend, name="static"))
     return app

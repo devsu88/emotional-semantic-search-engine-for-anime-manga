@@ -68,6 +68,8 @@ model needs a new `make ingest`. Free variants (`…:free`) cost nothing, but:
   a paid embedding model: with a free one the server refuses to start.
 - **Limits.** OpenRouter allows 20 requests a minute to a free model, and 50 free requests a day
   (1,000 once you have bought $10 of credits). The app spaces its embedding requests 3 s apart.
+  A full ingest makes about 120, so below $10 of credits choose a paid embedding model:
+  `qwen/qwen3-embedding-8b` built the whole index for $0.013.
 - **Speed.** On 2026-12-12 the free 1B embedder answered in under a second. The free 8B embedder
   (`nvidia/nemotron-3.5-embed-8b:free`) took 40 to 60 s a request, and more than half of its
   requests timed out after 60 s.
@@ -110,8 +112,9 @@ model needs a new `make ingest`. Free variants (`…:free`) cost nothing, but:
 - [uv](https://docs.astral.sh/uv/), which installs Python 3.12 when it is missing.
 - Node 26. The repo pins it in `.nvmrc`; with [nvm](https://github.com/nvm-sh/nvm) run
   `nvm install` in the repo root. The Makefile puts nvm's Node 26 first on `PATH`.
-- An [OpenRouter](https://openrouter.ai) key with a little credit: the advisor costs about $0.0007
-  an answer, the default embedder nothing.
+- An [OpenRouter](https://openrouter.ai) key with credit. The advisor costs about $0.0007 an
+  answer and the default embedder nothing, but `make ingest` makes about 120 free requests, and
+  OpenRouter allows 50 a day until you have bought $10 of credits (see [Models](#models)).
 - Kaggle credentials in `~/.kaggle/kaggle.json`, to download the dataset.
 - About 1 GB of disk: 666 MB for the dataset and 154 MB for each index build.
 - Docker, optional. Google Chrome, only for the end-to-end tests (CI uses Playwright's Chromium).

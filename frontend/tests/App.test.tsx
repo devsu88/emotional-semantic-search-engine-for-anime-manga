@@ -48,7 +48,7 @@ function answer(text: string, end: 'finish' | { error: string } | 'open' = 'fini
   return chunks;
 }
 
-function fakeServer(routes: { search?: Handler[]; chat?: Handler[] } = {}): Call[] {
+function fakeServer(routes: { meta?: Handler[]; search?: Handler[]; chat?: Handler[] } = {}): Call[] {
   const calls: Call[] = [];
   const next = (handlers: Handler[] | undefined, fallback: Handler): Handler => handlers?.shift() ?? fallback;
   vi.stubGlobal(
@@ -58,7 +58,7 @@ function fakeServer(routes: { search?: Handler[]; chat?: Handler[] } = {}): Call
       const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : undefined;
       calls.push({ path, body });
       const signal = init?.signal ?? null;
-      if (path.endsWith('/api/meta')) return json(META);
+      if (path.endsWith('/api/meta')) return next(routes.meta, () => json(META))(body, signal);
       if (path.endsWith('/api/search')) return next(routes.search, () => json(SEARCH))(body, signal);
       return next(routes.chat, () => sse(answer(FIRST_ANSWER)))(body, signal);
     }),
@@ -214,6 +214,33 @@ test('a missing index shows the command that builds it', async () => {
   expect(await screen.findByRole('heading', { name: 'There is no search index yet.' })).toBeTruthy();
   expect(screen.getByText('make ingest')).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+});
+
+const serverDown: Handler = () => {
+  throw new TypeError('Failed to fetch');
+};
+
+test('a page opened while the server is down offers to try again', async () => {
+  fakeServer({ meta: [serverDown] });
+  render(<App />);
+  expect(await screen.findByRole('heading', { name: 'The server is not answering.' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  expect(await screen.findByRole('heading', { name: 'Describe a vibe.' })).toBeTruthy();
+  expect(screen.getByText(/24 titles/)).toBeTruthy();
+});
+
+test('a search after a failed meta loads it again, so follow-ups can be asked', async () => {
+  const calls = fakeServer({ meta: [serverDown] });
+  render(<App />);
+  await screen.findByRole('heading', { name: 'The server is not answering.' });
+  fireEvent.change(screen.getByLabelText('What do you feel like watching?'), {
+    target: { value: 'something cozy' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+  await screen.findByText('PICK · 01');
+  expect(await screen.findByText('8 questions left · a new search starts a new chat')).toBeTruthy();
+  expect(screen.getByText(/24 titles/)).toBeTruthy();
+  expect(calls.filter((call) => call.path.endsWith('/api/meta'))).toHaveLength(2);
 });
 
 test('no results offers to clear the filters and search again', async () => {

@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getMeta, search } from './api/client';
 import type { MetaResponse, SearchResponse } from './api/gen';
 import { AdvisorAnswer, type AnswerState } from './components/AdvisorBalloon';
@@ -29,22 +29,28 @@ type Page =
   | { kind: 'results'; query: string; options: SearchOptions; response: SearchResponse }
   | { kind: 'failed'; problem: Problem; retry: (() => void) | null };
 
-function useMeta(): { meta: MetaResponse | null; problem: Problem | null } {
-  const [state, setState] = useState<{ meta: MetaResponse | null; problem: Problem | null }>({
-    meta: null,
-    problem: null,
-  });
-  useEffect(() => {
+type MetaState = { meta: MetaResponse | null; problem: Problem | null };
+
+/** /api/meta, loaded with the page; `reload` asks again, for instance once the server is up. */
+function useMeta(): MetaState & { reload: () => void } {
+  const [state, setState] = useState<MetaState>({ meta: null, problem: null });
+  const pending = useRef<AbortController | null>(null);
+  const reload = useCallback(() => {
+    pending.current?.abort();
     const controller = new AbortController();
+    pending.current = controller;
     getMeta(controller.signal).then(
       (meta) => setState({ meta, problem: null }),
       (error: unknown) => {
         if (!controller.signal.aborted) setState({ meta: null, problem: searchProblem(error) });
       },
     );
-    return () => controller.abort();
   }, []);
-  return state;
+  useEffect(() => {
+    reload();
+    return () => pending.current?.abort();
+  }, [reload]);
+  return { ...state, reload };
 }
 
 const busy = (advisor: Advisor) => advisor.status === 'submitted' || advisor.status === 'streaming';
@@ -89,7 +95,7 @@ function announcement(page: Page, advisor: Advisor, picks: number): string {
 }
 
 export function App() {
-  const { meta, problem: metaProblem } = useMeta();
+  const { meta, problem: metaProblem, reload: reloadMeta } = useMeta();
   const [theme, toggleTheme] = useTheme();
   const [query, setQuery] = useState('');
   const [queryError, setQueryError] = useState<string | null>(null);
@@ -122,6 +128,8 @@ export function App() {
     try {
       const response = await search(toSearchRequest(trimmed, chosen), controller.signal);
       setPage({ kind: 'results', query: trimmed, options: chosen, response });
+      // The server answers now: if /api/meta failed while it was starting, ask again.
+      if (!meta) reloadMeta();
       if (response.results.length > 0) {
         advisor.start(
           trimmed,
@@ -190,7 +198,7 @@ export function App() {
         <PanelGrid response={page.response} picks={new Set(picks)} />
         <FollowUps followUps={followUps} ranks={ranks} onStop={advisor.stop} onRetry={advisor.retry} />
         <AskForm
-          left={(meta?.limits.followups ?? 0) - followUps.length}
+          left={meta ? meta.limits.followups - followUps.length : null}
           maxLength={meta?.limits.message}
           disabled={!canAsk}
           onAsk={advisor.ask}
@@ -199,7 +207,8 @@ export function App() {
     );
   } else {
     const problem = metaProblem ?? (meta ? indexProblem(meta.index.status) : null);
-    content = problem ? <TroublePanel problem={problem} onRetry={null} heading /> : <EmptyPanel />;
+    const retry = metaProblem?.retry ? reloadMeta : null;
+    content = problem ? <TroublePanel problem={problem} onRetry={retry} heading /> : <EmptyPanel />;
   }
 
   return (

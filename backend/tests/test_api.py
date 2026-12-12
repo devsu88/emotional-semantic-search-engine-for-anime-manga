@@ -264,6 +264,23 @@ def test_unknown_routes_and_methods_use_the_error_shape(client: TestClient) -> N
     assert_security_headers(wrong_method)
 
 
+def test_a_built_frontend_leaves_the_api_errors_alone(settings: Settings, tmp_path: Path) -> None:
+    dist = tmp_path / "dist"
+    dist.mkdir()
+    (dist / "index.html").write_text("<!doctype html><title>Vibe</title>", encoding="utf-8")
+    with start(settings.model_copy(update={"static_dir": dist})) as client:
+        wrong_method = client.get("/api/search")
+        put = client.put("/api/chat")
+        missing = client.get("/api/nothing-here")
+        page = client.get("/")
+    assert (wrong_method.status_code, wrong_method.headers["allow"]) == (405, "POST")
+    assert detail(wrong_method)["code"] == "method_not_allowed"
+    assert (put.status_code, put.headers["allow"]) == (405, "POST")
+    assert missing.status_code == 404
+    assert detail(missing)["code"] == "not_found"
+    assert page.status_code == 200
+
+
 def test_static_files_carry_the_security_headers(settings: Settings, tmp_path: Path) -> None:
     dist = tmp_path / "dist"
     dist.mkdir()

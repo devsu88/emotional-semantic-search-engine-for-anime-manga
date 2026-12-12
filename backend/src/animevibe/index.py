@@ -5,8 +5,12 @@
     data/index/current -> builds/<ts>    replaced atomically when a build is complete
 
 The server opens `current` once, at startup, and checks its manifest against the configuration.
+Whoever has a build open holds a shared lock on its `.in-use` file until it closes it or exits, and
+the ingest deletes an old build only when it can lock that file for itself.
 """
 
+import fcntl
+import os
 import re
 import shutil
 import uuid
@@ -35,6 +39,8 @@ MANIFEST_FILE = "manifest.json"
 BUILDS_DIR = "builds"
 CURRENT_LINK = "current"
 KEEP_BUILDS = 2
+IN_USE_FILE = ".in-use"
+"""Locked shared by every process that has the build open, so a prune leaves the build alone."""
 CANDIDATES = 100
 MANIFEST_FORMAT = 1
 _COSINE: CreateCollectionConfiguration = {"hnsw": {"space": "cosine"}}
@@ -204,15 +210,47 @@ def builds(index_dir: Path) -> list[Path]:
 
 
 def prune_builds(index_dir: Path, keep: int = KEEP_BUILDS) -> list[Path]:
-    """Delete all but the `keep` newest builds; never the one `current` points to."""
+    """Delete all but the `keep` newest builds; never the one `current` points to, nor one that a
+    server or an eval run still has open (it may have opened it before `current` moved on)."""
     link = index_dir / CURRENT_LINK
     current = link.resolve() if link.is_symlink() else None
     removed: list[Path] = []
     for old in builds(index_dir)[:-keep]:
-        if old.resolve() != current:
-            shutil.rmtree(old)
+        if old.resolve() != current and _remove_unless_open(old):
             removed.append(old)
     return removed
+
+
+def _remove_unless_open(build_dir: Path) -> bool:
+    try:
+        lock = os.open(build_dir / IN_USE_FILE, os.O_RDWR | os.O_CREAT, 0o644)
+    except OSError:
+        return False
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:  # someone has it open
+        os.close(lock)
+        return False
+    try:
+        shutil.rmtree(build_dir)
+    finally:
+        os.close(lock)
+    return True
+
+
+def _hold(build_dir: Path) -> int | None:
+    """A shared lock on the build until it is released or the process ends; None if it cannot be taken."""
+    try:
+        lock = os.open(build_dir / IN_USE_FILE, os.O_RDWR | os.O_CREAT, 0o644)
+    except OSError:
+        return None
+    fcntl.flock(lock, fcntl.LOCK_SH)
+    return lock
+
+
+def _release(lock: int | None) -> None:
+    if lock is not None:
+        os.close(lock)
 
 
 def read_manifest(build_dir: Path) -> Manifest | None:
@@ -243,6 +281,7 @@ class SearchIndex:
     _client: Client | None = field(default=None, repr=False)
     _titles: Collection | None = field(default=None, repr=False)
     _moods: Collection | None = field(default=None, repr=False)
+    _lock: int | None = field(default=None, repr=False)
 
     def _ready(self) -> tuple[Collection, Collection]:
         if self.status is IndexStatus.MODEL_MISMATCH:
@@ -305,6 +344,8 @@ class SearchIndex:
         if self._client is not None:
             self._client.close()
             self._client = self._titles = self._moods = None
+        _release(self._lock)
+        self._lock = None
 
 
 def open_build(build_dir: Path, *, embedding_model: str, template_version: str) -> SearchIndex:
@@ -314,12 +355,18 @@ def open_build(build_dir: Path, *, embedding_model: str, template_version: str) 
         return SearchIndex(status=IndexStatus.MISSING)
     if manifest.embedding_model != embedding_model or manifest.template_version != template_version:
         return SearchIndex(status=IndexStatus.MODEL_MISMATCH, manifest=manifest, path=build_dir)
-    client = _client(build_dir)
+    lock = _hold(build_dir)
+    try:
+        client = _client(build_dir)
+    except BaseException:
+        _release(lock)
+        raise
     try:
         titles = client.get_collection(TITLES_COLLECTION)
         moods = client.get_collection(MOODS_COLLECTION)
     except Exception:  # an unreadable or half-deleted build: report it as missing
         client.close()
+        _release(lock)
         return SearchIndex(status=IndexStatus.MISSING, manifest=manifest, path=build_dir)
     return SearchIndex(
         status=IndexStatus.READY,
@@ -328,6 +375,7 @@ def open_build(build_dir: Path, *, embedding_model: str, template_version: str) 
         _client=client,
         _titles=titles,
         _moods=moods,
+        _lock=lock,
     )
 
 

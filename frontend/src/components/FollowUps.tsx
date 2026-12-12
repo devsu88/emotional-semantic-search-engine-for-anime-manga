@@ -41,8 +41,8 @@ export function FollowUps({ followUps, ranks, onStop, onRetry }: Props) {
 }
 
 type AskProps = {
-  /** Questions left for these panels (spec FR-8). */
-  left: number;
+  /** Questions left for these panels (spec FR-8); null while /api/meta has not answered. */
+  left: number | null;
   maxLength: number | undefined;
   /** An answer is on its way, or the last one needs a retry first. */
   disabled: boolean;
@@ -58,7 +58,7 @@ export function AskForm({ left, maxLength, disabled, onAsk }: AskProps) {
     onAsk(text);
     setQuestion('');
   };
-  if (left <= 0) {
+  if (left !== null && left <= 0) {
     return (
       <p className="border-ink border-t-3 border-dashed pt-[18px] font-mono text-[13px] text-muted">
         No questions left · a new search starts a new chat
@@ -90,7 +90,8 @@ export function AskForm({ left, maxLength, disabled, onAsk }: AskProps) {
         Ask
       </button>
       <p className="basis-full font-mono text-[12px] text-muted md:text-[13px]">
-        {plural(left, 'question', 'questions')} left · a new search starts a new chat
+        {left === null ? 'A' : `${plural(left, 'question', 'questions')} left · a`} new search starts a new
+        chat
       </p>
     </form>
   );

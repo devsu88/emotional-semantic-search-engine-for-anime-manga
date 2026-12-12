@@ -74,6 +74,21 @@ async def test_old_builds_are_pruned_but_never_current(source: ingest.Source, tm
     assert index.current_build(tmp_path) == outcomes[-1].build_dir.resolve()
 
 
+async def test_a_build_still_open_is_not_pruned(source: ingest.Source, tmp_path: Path) -> None:
+    first = await build(source, tmp_path)
+    served = index.open_build(
+        first.build_dir,
+        embedding_model=first.manifest.embedding_model,
+        template_version=first.manifest.template_version,
+    )
+    later = [await build(source, tmp_path, force=True) for _ in range(2)]
+    assert index.builds(tmp_path) == [first.build_dir, *(outcome.build_dir for outcome in later)]
+    assert served.get_titles([900001])
+    served.close()
+    last = await build(source, tmp_path, force=True)
+    assert index.builds(tmp_path) == [later[1].build_dir, last.build_dir]
+
+
 async def test_a_partial_build_holds_the_most_popular_titles(source: ingest.Source, tmp_path: Path) -> None:
     outcome = await build(source, tmp_path, limit=5)
     assert outcome.manifest.partial
