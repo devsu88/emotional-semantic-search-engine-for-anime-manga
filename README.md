@@ -18,8 +18,9 @@ is optional.
 1. `make setup` installs both sides from the lockfiles.
 2. `cp backend/env.example backend/.env`, then put your key after `OPENROUTER_API_KEY=`.
 3. `make ingest` downloads the dataset and builds the search index in `data/index`. With the
-   default free embedding model it costs nothing but takes about 120 requests (see [Models](#models)).
-   A second run does nothing unless the data, the model or the templates changed.
+   default free embedding model it costs nothing; its 120 or so requests take about 6 minutes at
+   20 a minute (see [Models](#models)). A second run does nothing unless the data, the model or the
+   templates changed.
 4. `make run`, then open http://127.0.0.1:8000.
 
 To try it without a key or the dataset, `ANIMEVIBE_OFFLINE=1 make run` serves 24 invented titles
@@ -29,9 +30,9 @@ with a local embedder and a scripted advisor.
 
 The defaults are NVIDIA's free variants on OpenRouter: `nvidia/nemotron-3-ultra-550b-a55b:free`
 for the advisor (reasoning off, temperature 1.0 and top_p 0.95 as its model card advises) and
-`nvidia/nemotron-3.5-embed-8b:free` for search (4,096 dimensions, queries and documents marked with
-`input_type`). Override them with `ANIMEVIBE_CHAT_MODEL` and `ANIMEVIBE_EMBEDDING_MODEL`. Free
-variants cost nothing, but:
+`nvidia/nemotron-3.5-embed-1b:free` for search (2,048 dimensions, queries and documents marked with
+`input_type`). Override them with `ANIMEVIBE_CHAT_MODEL` and `ANIMEVIBE_EMBEDDING_MODEL`; a new
+embedding model needs a new `make ingest`. Free variants cost nothing, but:
 
 - **Privacy.** Their only provider, NVIDIA, keeps prompts and may train on them, so they work only
   if requests allow data collection. The app sends `data_collection: "allow"` to free models and
@@ -39,9 +40,9 @@ variants cost nothing, but:
   paid models: with a free one the server refuses to start.
 - **Limits.** OpenRouter allows 20 requests a minute to a free model, and 50 free requests a day
   (1,000 once you have bought $10 of credits). The app spaces its embedding requests 3 s apart.
-- **Speed.** On 2026-12-12 the free embedding endpoint took 40 to 60 s per request, and more than
-  half of the requests timed out after 60 s and were retried: a search took one to two minutes. The
-  free chat model started answering in about 1 s.
+- **Speed.** On 2026-12-12 the free 1B embedder answered in under a second, and the chat model
+  started answering in 1 to 1.5 s. The free 8B embedder (`nvidia/nemotron-3.5-embed-8b:free`) took
+  40 to 60 s a request, and more than half of its requests timed out after 60 s.
 
 ### With Docker
 

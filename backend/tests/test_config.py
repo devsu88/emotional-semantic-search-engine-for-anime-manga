@@ -7,7 +7,7 @@ from animevibe.config import DataCollection, Settings, base_model, is_free
 
 KEY = "test-key-config"
 FREE_CHAT = "nvidia/nemotron-3-ultra-550b-a55b:free"
-FREE_EMBEDDING = "nvidia/nemotron-3.5-embed-8b:free"
+FREE_EMBEDDING = "nvidia/nemotron-3.5-embed-1b:free"
 PAID_CHAT = "nvidia/nemotron-3-ultra-550b-a55b"
 PAID_EMBEDDING = "google/gemini-embedding-2"
 
@@ -25,7 +25,7 @@ def online(chat: str, embedding: str, policy: DataCollection | None = None) -> S
 def test_variants() -> None:
     assert is_free(FREE_EMBEDDING)
     assert not is_free(PAID_CHAT)
-    assert base_model(FREE_EMBEDDING) == "nvidia/nemotron-3.5-embed-8b"
+    assert base_model(FREE_EMBEDDING) == "nvidia/nemotron-3.5-embed-1b"
     assert base_model(PAID_EMBEDDING) == PAID_EMBEDDING
 
 

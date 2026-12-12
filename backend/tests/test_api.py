@@ -114,7 +114,7 @@ def test_meta_without_an_index(online_settings: Settings) -> None:
     assert (meta["titles"], meta["genres"], meta["years"], meta["snapshot"]) == (0, [], None, None)
     assert meta["models"] == {
         "chat": "nvidia/nemotron-3-ultra-550b-a55b:free",
-        "embedding": "nvidia/nemotron-3.5-embed-8b:free",
+        "embedding": "nvidia/nemotron-3.5-embed-1b:free",
     }
 
 

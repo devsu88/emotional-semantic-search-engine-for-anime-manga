@@ -28,7 +28,8 @@ DOCUMENT_TEMPLATE = "doc-v1"
 QUERY_TEMPLATE = "query-v1"
 TIMEOUT_S = 10.0
 FREE_TIMEOUT_S = 65.0
-"""Free endpoints queue requests: OpenRouter gives up after 60 s, and on 2026-12-12 they took 40 to 60."""
+"""Free endpoints can queue requests, and OpenRouter gives up after 60 s. On 2026-12-12 the free
+Nemotron Embed 8B took 40 to 60 s a request, and the 1B less than 1 s."""
 FREE_REQUESTS_PER_MINUTE = 20
 """OpenRouter's cap on requests to a free (`:free`) model, whatever the account."""
 INTERACTIVE_RETRIES = 2
@@ -93,6 +94,8 @@ class ModelTemplate:
     """Send OpenRouter's `input_type` (`document` or `query`): only models that use it."""
 
 
+NEMOTRON = ModelTemplate("nemotron-v1", _plain_document, _plain_query, input_type=True)
+
 TEMPLATES: dict[str, ModelTemplate] = {
     # Model card: documents "title: {title} | text: {content}", queries "task: search result | query: …".
     "google/gemini-embedding-2": ModelTemplate("gemini-v1", _gemini_document, _gemini_query),
@@ -101,10 +104,10 @@ TEMPLATES: dict[str, ModelTemplate] = {
     # Voyage prepends its own prompts from input_type.
     "mongodb/voyage-4": ModelTemplate("voyage-v1", _plain_document, _plain_query, input_type=True),
     # Trained with "query: " and "passage: " prefixes, which NVIDIA's API adds from input_type
-    # (OpenRouter sends `document` as `passage`); without input_type retrieval accuracy drops.
-    "nvidia/nemotron-3.5-embed-8b": ModelTemplate(
-        "nemotron-v1", _plain_document, _plain_query, input_type=True
-    ),
+    # (OpenRouter sends `document` as `passage`; with no input_type NVIDIA embeds a query). The
+    # text goes plain: a prefix of our own would be doubled.
+    "nvidia/nemotron-3.5-embed-8b": NEMOTRON,
+    "nvidia/nemotron-3.5-embed-1b": NEMOTRON,
     OFFLINE_EMBEDDING_MODEL: ModelTemplate("plain-v1", _plain_document, _plain_query),
 }
 """By model slug without its variant suffix: `…:free` uses the template of `…`."""

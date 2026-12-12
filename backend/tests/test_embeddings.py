@@ -129,7 +129,7 @@ async def test_voyage_sends_input_type() -> None:
 
 async def test_nemotron_sends_plain_text_with_input_type() -> None:
     fake = FakeOpenRouter()
-    embedder = embedder_for(fake, "nvidia/nemotron-3.5-embed-8b:free", data_collection="allow")
+    embedder = embedder_for(fake, "nvidia/nemotron-3.5-embed-1b:free", data_collection="allow")
     await embedder.embed_documents([Document("Moonlit Duet", "A tender romance.")])
     await embedder.embed_query("something sad")
     assert [(body["input_type"], body["input"]) for body in fake.bodies] == [
@@ -137,12 +137,13 @@ async def test_nemotron_sends_plain_text_with_input_type() -> None:
         ("query", ["something sad"]),
     ]
     assert all(body["provider"] == {"data_collection": "allow"} for body in fake.bodies)
-    assert all(body["model"] == "nvidia/nemotron-3.5-embed-8b:free" for body in fake.bodies)
+    assert all(body["model"] == "nvidia/nemotron-3.5-embed-1b:free" for body in fake.bodies)
 
 
-def test_a_free_variant_uses_the_template_of_its_model() -> None:
-    free, paid = "nvidia/nemotron-3.5-embed-8b:free", "nvidia/nemotron-3.5-embed-8b"
-    assert embeddings.template_for(free) is embeddings.template_for(paid)
+@pytest.mark.parametrize("paid", ["nvidia/nemotron-3.5-embed-1b", "nvidia/nemotron-3.5-embed-8b"])
+def test_a_free_variant_uses_the_template_of_its_model(paid: str) -> None:
+    free = f"{paid}:free"
+    assert embeddings.template_for(free) is embeddings.template_for(paid) is embeddings.NEMOTRON
     assert embeddings.template_version(free) == "doc-v1+query-v1+nemotron-v1"
 
 
@@ -381,5 +382,5 @@ def test_make_embedder_picks_by_mode() -> None:
 def test_the_default_free_embedder_allows_data_collection() -> None:
     online = embeddings.make_embedder(Settings(_env_file=None, openrouter_api_key="test-key"), max_retries=2)
     assert isinstance(online, OpenRouterEmbedder)
-    assert online.model == "nvidia/nemotron-3.5-embed-8b:free"
+    assert online.model == "nvidia/nemotron-3.5-embed-1b:free"
     assert online.data_collection == "allow"

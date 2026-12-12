@@ -480,3 +480,21 @@ frontend/tests/ (Vitest)  frontend/e2e/ (Playwright + axe)
     - Through the app, the fixture index (2 requests, 2,799 tokens) took 107 s. One search took 134 s, with at least one retry, and found the right mood (cozy 0.51, then lighthearted 0.31).
   - **So with this embedding endpoint NFR-1 fails** (panels within 2 s). At this speed a full ingest of about 120 batches would take half an hour or more, with retries.
 - **Still open (step 11):** the full ingest, the evals and τ. They wait for the owner. The models cost nothing, but the judge does.
+
+### Owner decision: the free Nemotron Embed 1B (2026-12-12)
+- **After the 8B's measurements, the owner switched search to `nvidia/nemotron-3.5-embed-1b:free`.**
+- **What its specs say.** Sources: NVIDIA's API reference and model overview, the technical report, and OpenRouter's endpoints API.
+  - It is distilled from the 8B, with a 1.14B-parameter text model. Its vectors have 2,048 dimensions and are L2-normalized.
+  - NVIDIA's API takes up to 10,240 tokens per input and cuts the end. OpenRouter lists 32,768.
+  - It uses the same `query: ` and `passage: ` prefixes, which NVIDIA adds from `input_type`.
+  - Only NVIDIA serves the free variant, with the same data policy as the 8B. A paid variant runs on DeepInfra at $0.015 per million tokens, with no training or retention.
+  - NVIDIA's ViDoRe V3 text score (NDCG@10) is 57.80, against 60.65 for the 8B.
+- **Same template:** the 1B and the 8B share the `NEMOTRON` template (`nemotron-v1`).
+- **Checked live, with invented texts:**
+  - `input_type` reaches NVIDIA: `query` and `document` give different vectors (cosine 0.87) and different token counts (13 and 14).
+  - Without `input_type`, NVIDIA embeds a query: the vector is identical to `query`'s. A `query: ` prefix of our own is doubled (15 tokens), so the text stays plain.
+  - A request takes 0.2 to 0.6 s. The fixture index (2 requests) took 4.1 s.
+  - One search's embedding took 2.1 s. Most of that was the pacer, because the search came less than 3 s after the index build. The mood was right (cozy 0.49, then lighthearted 0.31).
+  - The advisor gave its first token in 1.4 s and a whole answer in 6.1 s, citing two panels with no grounding violation.
+  - At the same time the free 8B endpoint was down: OpenRouter status −5, with 3% uptime over 30 minutes.
+- **`FREE_TIMEOUT_S` (65 s) still applies to every free model.** It only matters when a free endpoint queues.
