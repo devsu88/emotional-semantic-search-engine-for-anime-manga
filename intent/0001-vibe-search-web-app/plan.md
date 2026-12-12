@@ -538,3 +538,12 @@ frontend/tests/ (Vitest)  frontend/e2e/ (Playwright + axe)
 - **The same two cases, retested, scored 3 and 2.** Both notes hold up against the index:
   - One answer adds a content warning and a remark on pace that the catalog does not support.
   - The other quotes "immensely relaxing" for Shirokuma Cafe. The phrase comes from a review of Binchou-tan, another title on the page.
+
+### Step 11: the warm-up and the free tier's pacer (2026-12-12)
+- **The first full retrieval run failed the p95 gate on one search.**
+  - Every search took 226–455 ms except the first case's, which took 2,636 ms.
+  - With 19 cases, the nearest-rank p95 is the slowest search, so that one search failed the gate.
+- **The harness itself caused it.**
+  - Its warm-up search had just used the free tier's turn, so the first case waited out the pacer's 3 s spacing.
+  - A fresh process's first search, measured on its own, took 477 ms.
+- **The harness now waits out the pacer after the warm-up.** It uses `Pacer.settle`, which waits without taking a turn.

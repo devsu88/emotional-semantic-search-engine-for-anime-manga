@@ -209,6 +209,9 @@ async def evaluate(args: argparse.Namespace) -> int:
         )
         try:
             await bench.page(Inputs(query=WARM_UP_QUERY))
+            if isinstance(bench.embedder, embeddings.OpenRouterEmbedder) and bench.embedder.pacer is not None:
+                # The warm-up took the free tier's turn: wait it out, or the first case is timed waiting.
+                await bench.embedder.pacer.settle()
             record: dict[str, Any] = {
                 "step": args.step,
                 "golden": golden_set.name,

@@ -248,6 +248,13 @@ class Pacer:
         if start > now:
             await asyncio.sleep(start - now)
 
+    async def settle(self) -> None:
+        """Wait until a call could start at once, without taking its turn."""
+        async with self._lock:
+            delay = self._next - time.monotonic()
+        if delay > 0:
+            await asyncio.sleep(delay)
+
 
 class OpenRouterEmbedder(_BaseEmbedder):
     """OpenRouter's OpenAI-compatible embeddings endpoint, through the openai client.

@@ -8,6 +8,7 @@ import dataclasses
 import itertools
 import json
 import math
+import time
 from typing import Any
 
 import httpx2
@@ -384,3 +385,14 @@ def test_the_default_free_embedder_allows_data_collection() -> None:
     assert isinstance(online, OpenRouterEmbedder)
     assert online.model == "nvidia/nemotron-3.5-embed-1b:free"
     assert online.data_collection == "allow"
+
+
+async def test_settle_waits_out_the_turn_without_taking_the_next_one() -> None:
+    pacer = embeddings.Pacer(0.05)
+    await pacer.wait()
+    started = time.monotonic()
+    await pacer.settle()
+    settled = time.monotonic()
+    await pacer.wait()
+    assert settled - started >= 0.04
+    assert time.monotonic() - settled < 0.03
