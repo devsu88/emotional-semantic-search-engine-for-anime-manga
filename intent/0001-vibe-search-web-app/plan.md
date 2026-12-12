@@ -1,6 +1,6 @@
 # Plan: Vibe search web app MVP (from spec.md, commit ffe1402)
 
-Status: **approved** by product owner on 2026-12-11. Author: Claude (Stage 3 — Build).
+Status: **implemented**, steps 0–12 (2026-12-12). Approved by the product owner on 2026-12-11. Author: Claude (Stage 3 — Build).
 
 ## Context
 `spec.md` (accepted on 2026-12-10) defines the app. It is a local FastAPI + React app that turns a described vibe into ten ranked anime shown as manga panels. A streamed advisor recommends titles and answers follow-up questions.
@@ -637,3 +637,19 @@ frontend/tests/ (Vitest)  frontend/e2e/ (Playwright + axe)
   - Picks fails only on the two tear-jerkers, in 4 of 8 answers: the model recommends the one title on the page that fits. The judge scored those single picks from 3 to 5.
   - One answer at 0 repeated its three picks twice; picks still counts three titles.
 - **Spend today:** $0.32 by OpenRouter's count, $0.10 of it for these four runs. Free requests: 593 of 1,000.
+
+### Step 12: handover (2026-12-12)
+- **The notebook moved to `notebook/`**, at the owner's request, with the repository's first README next to it. Both are byte for byte as on `main`.
+  - `protect-paths.py` now blocks edits to the whole folder, and CLAUDE.md points there.
+  - intent.md's Source line still names the old path.
+- **The README was rewritten** on the outline of another of the owner's projects: what it does, models, data, how it works, requirements, setup, run, configuration, development, known limitations and licence.
+  - Two screenshots from `make e2e` (offline mode, invented catalog), reduced to 256 colours, are in `docs/screenshots/`.
+- **No licence yet.** The README says so; the choice is the owner's.
+- **Checked:**
+  - `make check`, and `make e2e` with 47 passed.
+  - The image builds again. Offline it answers meta, a search and a streamed Italian answer that cites two panels.
+  - Under `docker compose up --build`, with the real index and models:
+    - 7,543 titles;
+    - a search in 1.0 s (0.96 s of it the embedding), with the right mood;
+    - the answer's first token in 0.96 s, citing three panels;
+    - no query text in the logs.

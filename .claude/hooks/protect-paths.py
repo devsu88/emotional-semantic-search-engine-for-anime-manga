@@ -12,8 +12,8 @@ import sys
 
 def blocked_reason(rel):
     """Why the repo-relative POSIX path must not be edited by hand, or None."""
-    if rel.endswith(".ipynb") and "/" not in rel:
-        return "the notebook is the frozen Kaggle reference: never edit it or copy its code"
+    if rel == "notebook" or rel.startswith("notebook/"):
+        return "notebook/ holds the frozen Kaggle notebook and the repo's first README: never edit them or copy the notebook's code"
     if rel == "data" or rel.startswith("data/"):
         return "data/ holds the dataset and the built index: only `make ingest` writes it"
     if rel.startswith("frontend/src/api/gen/") or rel == "frontend/openapi.json":

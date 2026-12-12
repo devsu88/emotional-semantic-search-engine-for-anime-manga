@@ -2,8 +2,9 @@
 
 Local web app: describe what you feel like watching, get ten anime as manga panels and a streamed
 advisor. Backend FastAPI + Chroma in `backend/` (Python 3.12, uv), frontend React + Vite in
-`frontend/` (Node 26), models through OpenRouter. The notebook at the root is the frozen Kaggle
-reference: what to build, never how. Per-change artifacts: `intent/<id>-<slug>/{intent,spec,plan}.md`.
+`frontend/` (Node 26), models through OpenRouter. The Kaggle notebook in `notebook/`, with the repo's
+first README, is the frozen reference: what to build, never how. Per-change artifacts:
+`intent/<id>-<slug>/{intent,spec,plan}.md`.
 
 ## Commands (from the repo root)
 - `make check`: lint, types, tests, API-types freshness, build with size budget. Offline, no key.
@@ -35,6 +36,8 @@ reference: what to build, never how. Per-change artifacts: `intent/<id>-<slug>/{
   prompts, so `Settings.data_collection_for` sends `allow` for them and `deny` for paid ones.
   OpenRouter caps them at 20 requests a minute. The free 8B embedder took up to a minute a
   request, the 1B under 1 s.
+- One `make eval` run is noisy: on the same pages the advisor's explanation score moved by up to
+  0.4 and precision@10 by about 0.03. Run twice before reading a difference as real.
 
 ## Verifying your work
 Run `make check` before reporting a task done, and paste the tail of its output. If a test fails, fix
