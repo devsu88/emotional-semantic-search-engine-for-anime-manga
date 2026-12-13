@@ -20,7 +20,9 @@ kept in [`notebook/`](notebook/) with the repository's first README. The app rei
 pipeline with current libraries. The UI is in English; the advisor answers in the language of the
 question.
 
-The screenshots show offline mode, with the invented catalog that the tests use.
+**Try it** at <https://vibe-search-nine.vercel.app>, a public demo on free models with a few
+limits (see [Public demo](#public-demo)). The screenshots show offline mode, with the invented
+catalog that the tests use.
 
 ![Results for a cozy query: the advisor's balloon recommends two titles, stamped PICK on the panels below](docs/screenshots/results.png)
 
@@ -184,6 +186,28 @@ Settings come from the environment or from `backend/.env`.
 `make run PORT=8080` changes the port. The other settings are in
 `backend/src/animevibe/config.py`.
 
+## Public demo
+
+<https://vibe-search-nine.vercel.app> runs the same app on Vercel's free Hobby plan, with the full
+index, for anyone with the link. It differs from a local run in three ways:
+
+- **Free models only.** The advisor is `nvidia/nemotron-3.5-super-vl:free` instead of GPT-6 Luna,
+  so the demo costs nothing. Its provider, like the free embedder's, may keep what it receives and
+  train on it, and the page says so under the search box. Now and then it writes its answer twice
+  ([spec](intent/0002-vercel-demo/spec.md), section 1).
+- **Shared caps.** OpenRouter allows a free model 20 requests a minute, and the account 1,000 a
+  day, for all visitors together; past them, the page says that OpenRouter is rate-limiting. Each
+  IP may also send 30 searches and questions a minute.
+- **Cold starts.** The first request after a quiet spell takes about 6 seconds, while the function
+  starts and unpacks the index.
+
+Releases run from the owner's machine, because the index never goes through git. They need the
+[Vercel CLI](https://vercel.com/docs/cli) and a built index. `make demo-link` links the deploy
+folder to the project once, `make demo-preview` deploys a preview behind Vercel's login, and
+`make demo-release` and `make demo-rollback` change production. The demo's key lives only in
+Vercel, as `OPENROUTER_API_KEY`, with a credit limit. [`demo.py`](backend/src/animevibe/demo.py)
+explains how the index is packed to fit the plan's limits.
+
 ## Development
 
 - Dev servers: `make serve` for the API on port 8000, and `cd frontend && npm run dev` for the UI
@@ -214,6 +238,7 @@ Settings come from the environment or from `backend/.env`.
 | `backend/` | The FastAPI app, ingest and search (`src/animevibe/`), the invented catalog (`fixtures/`), tests (`tests/`) and evals (`evals/`) |
 | `frontend/` | React and Vite app (`src/`), Vitest tests (`tests/`), Playwright tests (`e2e/`) |
 | `intent/0001-vibe-search-web-app/` | The intent, specification and plan the app was built from, with the build log and the eval results |
+| `intent/0002-vercel-demo/` | The same for the public demo, with the advisor test |
 | `notebook/` | The original Kaggle notebook and the repository's first README, kept as they were |
 | `docs/screenshots/` | The screenshots above |
 | `.claude/`, `.github/` | Claude Code hooks and the verifier agent; CI and Dependabot |
@@ -225,7 +250,8 @@ with Claude Code: intent, then spec, plan, build with tests and evals, and revie
 coding agents how to work in the repo, `REVIEW.md` is the review policy, and
 `.claude/agents/verifier.md` is a subagent that runs the app offline and checks a change before it
 is merged. Two hooks block hand edits to the notebook, the data, generated files and lockfiles, and
-any commit that holds an API key. CI runs `make check`, `make e2e` and an offline test of the
+any commit that holds an API key; a third asks the owner before anything changes the demo's
+production deployment. CI runs `make check`, `make e2e` and an offline test of the
 Docker image on every pull request.
 
 ## Known limitations
@@ -238,7 +264,8 @@ Docker image on every pull request.
 - **The free embedder's privacy.** Queries go to a provider that keeps prompts and may train on
   them, unless you choose a paid embedding model (see [Models](#models)).
 - **Anime only**, despite the notebook's title: the dataset has no manga.
-- **One user, one machine.** There are no accounts, and the server listens on 127.0.0.1 only.
+- **No accounts.** Locally the server listens on 127.0.0.1 only; the public demo is open to anyone
+  with the link, within the limits above.
 
 ## Not supported yet
 
