@@ -3,37 +3,121 @@
 
 Claude may deploy previews of the demo on its own. Anything that changes what the demo's production
 address serves needs the owner, so the hook makes Claude Code ask before it runs:
-- a Vercel CLI command that deploys to production, promotes, rolls back, or moves an alias;
-- `make demo-release` and `make demo-rollback`;
-- the Vercel MCP tools that do the same.
-It never blocks and never reads files. Kept compatible with Python 3.8.
+- a Vercel CLI command that deploys to production, redeploys, promotes, rolls back, moves an alias,
+  or removes deployments or the project;
+- `make demo-release`, `make demo-rollback`, and any make command that passes a production flag;
+- the Vercel MCP tools that do the same, pause the project or change its firewall.
+It only asks, and never reads files. A command it cannot parse is judged by its words, leaning
+towards asking. If the hook itself fails it exits 2, which blocks the call. Kept compatible with
+Python 3.8.
 """
 
 import json
+import os
 import re
+import shlex
 import sys
 
-# `vercel`, `vc`, `npx vercel@…`, and the Makefile's $(VERCEL) once expanded.
-VERCEL = re.compile(r"(?:^|[\s;&|(/])(?:vercel|vc)(?:@[\w.-]+)?\s+([^;&|\n]*)")
-PRODUCTION_FLAG = re.compile(r"(?:^|\s)(?:--prod|--production|--(?:target|environment)[ =]production)(?:\s|$)")
-PRODUCTION_COMMANDS = ("promote", "rollback", "alias", "rolling-release")
-MAKE_TARGET = re.compile(r"\bmake\b[^;&|\n]*\bdemo-(?:release|rollback)\b")
+PRODUCTION_COMMANDS = ("promote", "rollback", "alias", "aliases", "rolling-release", "redeploy", "remove", "rm")
+# Commands that only read: a production flag on them selects what to show.
+READ_ONLY = ("ls", "list", "logs", "inspect", "curl", "httpstat", "whoami", "help", "open", "bisect", "metrics", "traces")
+# Global options of the CLI that take a value, so the next word is not the command.
+VALUED_OPTIONS = ("--cwd", "--scope", "-S", "--token", "-t", "--team", "-T", "--local-config", "-A", "--global-config", "-Q")
+MAKE_TARGETS = ("demo-release", "demo-rollback")
+SHELLS = ("bash", "sh", "zsh", "dash")
+OPERATOR = re.compile(r"^[;&|()<>]+$")
+PRODUCTION_FLAG = re.compile(r"^--prod(?:uction)?(?:=|$)|^--(?:target|environment)=production$")
+RAW_PROGRAM = re.compile(r"\b(?:vercel|vc|make)\b")
+RAW_RISK = re.compile(r"--prod|production|\b(?:promote|rollback|alias|rolling-release|redeploy|remove|rm)\b")
 MCP_TOOL = re.compile(r"^mcp__.*vercel.*__(\w+)$")
-MCP_PRODUCTION = re.compile(r"promote|rollback|alias|rolling_release")
+MCP_PRODUCTION = re.compile(
+    r"promote|rollback|alias|rolling_release|redeploy|pause_project|delete_project|delete_deployment"
+    r"|remove_deployment|(?:update|put)_firewall_config"
+)
+
+
+def simple_commands(command):
+    """The words of each simple command: operators split them, as do line breaks."""
+    lexer = shlex.shlex(command.replace("\n", " ; "), posix=True, punctuation_chars=True)
+    lexer.whitespace_split = True
+    commands, words = [], []
+    for token in lexer:
+        if OPERATOR.match(token):
+            if words:
+                commands.append(words)
+            words = []
+        else:
+            words.append(token)
+    if words:
+        commands.append(words)
+    return commands
+
+
+def program(word):
+    """`/usr/bin/vercel` and `vercel@65` are both the Vercel CLI."""
+    return os.path.basename(word).split("@", 1)[0]
+
+
+def production_flag(args):
+    for index, word in enumerate(args):
+        if PRODUCTION_FLAG.search(word):
+            return True
+        if word in ("--target", "--environment") and args[index + 1 : index + 2] == ["production"]:
+            return True
+    return False
+
+
+def vercel_reason(args):
+    """Why `vercel <args>` would change production, or None."""
+    index = 0
+    while index < len(args) and args[index].startswith("-"):
+        index += 2 if args[index] in VALUED_OPTIONS else 1
+    command = args[index] if index < len(args) else None
+    rest = args[index + 1 :]
+    if command in PRODUCTION_COMMANDS:
+        return "it runs `vercel %s`" % command
+    if command in ("project", "projects") and any(word in ("remove", "rm") for word in rest):
+        return "it removes the Vercel project"
+    if command not in READ_ONLY and production_flag(args):
+        return "it targets production"
+    return None
+
+
+def make_reason(args):
+    if any(word in MAKE_TARGETS for word in args):
+        return "it runs a release or rollback target of the Makefile"
+    if any("--prod" in word or "production" in word for word in args):
+        return "it passes a production flag to the Makefile"
+    return None
+
+
+def command_reason(words):
+    for index, word in enumerate(words):
+        name = program(word)
+        args = words[index + 1 :]
+        if name in ("vercel", "vc"):
+            return vercel_reason(args)
+        if name in ("make", "gmake"):
+            return make_reason(args)
+        if name in SHELLS and "-c" in args[:-1]:
+            return production_command(args[args.index("-c") + 1])
+        if name == "eval":
+            return production_command(" ".join(args))
+    return None
 
 
 def production_command(command):
     """Why `command` would change production, or None."""
-    if MAKE_TARGET.search(command):
-        return "it runs a release or rollback target of the Makefile"
-    for match in VERCEL.finditer(command):
-        rest = match.group(1)
-        words = rest.split()
-        if words and words[0] in PRODUCTION_COMMANDS:
-            return "it runs `vercel %s`" % words[0]
-        deploys = not words or words[0] in ("deploy", "redeploy") or words[0][0] in "-./"
-        if deploys and PRODUCTION_FLAG.search(" " + rest + " "):
-            return "it deploys to production"
+    try:
+        commands = simple_commands(command)
+    except ValueError:  # unbalanced quotes: judge the words
+        if RAW_PROGRAM.search(command) and RAW_RISK.search(command):
+            return "it may change production (the gate could not parse the command)"
+        return None
+    for words in commands:
+        reason = command_reason(words)
+        if reason:
+            return reason
     return None
 
 

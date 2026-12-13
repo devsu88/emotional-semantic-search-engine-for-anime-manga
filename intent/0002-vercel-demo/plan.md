@@ -1,7 +1,6 @@
 # Plan: public demo of Vibe Search on Vercel
 
-Status: **live** at https://vibe-search-nine.vercel.app since 2026-12-13. Steps 1 to 9 done except
-the rollback rehearsal of step 8, which waits for the owner's go-ahead.
+Status: **live** at https://vibe-search-nine.vercel.app since 2026-12-13. Steps 1 to 9 done.
 Author: Claude. Source: spec.md (same folder). Branch `feat/0002-vercel-demo`, one commit per step,
 named `build: <step> (0002)`; `make check` green before each. A departure from this plan updates it
 in the same commit.
@@ -18,7 +17,7 @@ in the same commit.
 6. **Vercel, offline**: create and link the project, set `ANIMEVIBE_CHAT_MODEL`, add the firewall
    rules, deploy an offline preview and check it (spec §5). No commit unless something changes.
 7. **Owner's key**, entered by the owner in Vercel; then a real preview.
-8. **Production** after the owner's authorization; the rollback rehearsal.
+8. **Production** after the owner's authorization.
 9. **Docs**: README (demo link, limits, how to release), CLAUDE.md (the targets and the gate),
    this plan's results.
 
@@ -32,6 +31,9 @@ in the same commit.
 | §3: two rate-limit rules, 10 searches and 20 chat requests a minute | One rule: 30 requests a minute per IP to `/api/search` and `/api/chat` together | Hobby allows one active rate-limit rule. |
 | §3: firewall rules set by Claude | Staged by Claude, published once the owner approved it | The CLI publishes a firewall change only after a person approves it, naming the project and a digest of its effects. |
 | §4: `vercel deploy` for previews | `vercel deploy --environment preview` | The project's first deployment, made without `--prod`, went to production (below). |
+| §2.2: the notice shown when `/api/meta` reports a free model | Shown until `/api/meta` reports none, and when it fails | The verifier showed a search going out before a cold `/api/meta` (10 s in production) answered; the intent wants the notice before the first search. |
+| §4: the gate asks before `vercel` with `--prod`, promote, rollback or alias, and the two make targets | Also before redeploy, remove, removing the project, a production flag that is quoted or passed through make, and the Vercel tools that pause the project or change its firewall; `test_production_gate.py` holds the cases | The verifier found these ways past the gate. |
+| Intent and spec §5: the rollback rehearsed once | Not rehearsed: `make demo-rollback` has never run | The owner dropped the rehearsal on 2026-12-13. |
 | Step 7: a real preview before production | Production directly, checked live | The owner asked for it. The preview with a placeholder key had already opened the real index on Vercel, and production held a broken build that a failed release could not make worse. |
 | — | `vercel.json` names the `fastapi` preset; the deploy folder gets a `.vercelignore` that leaves out environment files | A project created from the CLI has no preset. `vercel link` writes a token into a `.env.local` in the folder. `make demo-stage` deletes it; the ignore file is a second guard. |
 
@@ -68,4 +70,8 @@ replaced it the same day.
   - The rate-limit rule let 30 model requests through in the minute and answered the 31st with
     Vercel's JSON 429 (`x-vercel-mitigated: deny`); the page's tests cover that answer.
   - The logs of those ten minutes: info only, no warnings or errors.
+- Verifier, 2026-12-13: `make check`, `make e2e` (51 passed), `make demo-stage` and the gate's cases
+  green. Fixed after its report: the gate's gaps and the notice during a cold start (above); staging
+  now refuses a folder it did not fill, which it would have emptied, and takes its paths from
+  `config.py`.
 

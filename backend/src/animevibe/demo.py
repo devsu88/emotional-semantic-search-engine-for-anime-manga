@@ -56,6 +56,8 @@ from animevibe.demo import vercel_app  # noqa: E402
 
 app = vercel_app()
 '''
+STAGED_MARKERS = ("app.py", "vercel.json")
+"""Files that only `stage` writes: a folder holding them was staged before and may be emptied."""
 UPLOAD_IGNORE = """# Written by `make demo-stage`. The CLI's `vercel link` leaves a token in a local
 # environment file here: never upload one.
 .env*
@@ -188,17 +190,29 @@ def check_packed(archive: Path, vectors: Path, embedding_model: str) -> tuple[in
             _set_writable(bundled, writable=True)
 
 
+def check_target(out: Path) -> None:
+    """Staging empties its folder first, so refuse any folder it did not fill: the repository or a
+    folder above it, a git checkout, or a folder with other files (`python -m animevibe.demo ..`)."""
+    out = out.resolve()
+    if out == REPO_ROOT or out in REPO_ROOT.parents or (out / ".git").exists():
+        sys.exit(f"Refusing to stage into {out}: it would empty the repository.")
+    others = [child for child in out.iterdir() if child.name != ".vercel"] if out.is_dir() else []
+    if others and not all((out / name).is_file() for name in STAGED_MARKERS):
+        sys.exit(f"Refusing to stage into {out}: it holds files that `make demo-stage` did not write.")
+
+
 def stage(out: Path = DEPLOY_DIR) -> None:
     """Write the deploy folder: what Vercel uploads, and nothing else (never an environment file
     or the dataset). The folder's `.vercel/`, the CLI's link to the project, is kept; everything
     else in it is deleted first, including what the CLI wrote there."""
     settings = load_settings()
     build = index.current_build(settings.index_dir)
-    dist = REPO_ROOT / "frontend" / "dist"
+    dist = settings.static_dir
     if build is None:
         sys.exit("No index to deploy: run make ingest.")
     if not (dist / "index.html").is_file():
         sys.exit("No frontend build to deploy: run make build.")
+    check_target(out)
     out.mkdir(exist_ok=True)
     for child in out.iterdir():
         if child.name == ".vercel":
@@ -210,7 +224,8 @@ def stage(out: Path = DEPLOY_DIR) -> None:
     source = REPO_ROOT / "backend"
     skip = shutil.ignore_patterns("__pycache__", "*.pyc")
     shutil.copytree(source / "src" / "animevibe", out / "backend" / "src" / "animevibe", ignore=skip)
-    shutil.copytree(source / "fixtures", out / "backend" / "fixtures")
+    # The app on Vercel finds them where the repository keeps them: config.REPO_ROOT is the folder.
+    shutil.copytree(settings.fixtures_dir, out / "backend" / "fixtures")
     shutil.copytree(dist, out / "public")
     (out / "app.py").write_text(ENTRYPOINT, encoding="utf-8")
     (out / ".vercelignore").write_text(UPLOAD_IGNORE, encoding="utf-8")

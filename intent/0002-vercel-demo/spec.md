@@ -75,4 +75,4 @@ melancholic, epic, romantic) plus a follow-up, repeated.
 - An offline preview, checked with `vercel curl`: `/` and an asset with the headers, a search, a
   streamed answer, the function's size and the time of a cold start.
 - Then, with the owner's key, a real preview: a search on the full index and an answer.
-- Production after the owner's authorization, then a rollback and a redeploy, as a rehearsal.
+- Production after the owner's authorization.

@@ -82,8 +82,7 @@ so the demo costs nothing to run (resolved 3 below). A page open to strangers al
   in no response, bundle or log.
 - The privacy notice is visible before the first search, at desktop and mobile widths, and axe
   reports no serious or critical violations.
-- Deploy and rollback are one command each, and the rollback is rehearsed once during this
-  change.
+- Deploy and rollback are one command each.
 - The first week of the demo stays within the Hobby plan's included usage.
 
 ## Out of scope

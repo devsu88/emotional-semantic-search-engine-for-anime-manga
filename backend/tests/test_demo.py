@@ -9,7 +9,7 @@ import pytest
 
 from animevibe import demo, index
 from animevibe.api.middleware import SECURITY_HEADERS
-from animevibe.config import OFFLINE_EMBEDDING_MODEL
+from animevibe.config import OFFLINE_EMBEDDING_MODEL, REPO_ROOT
 
 
 @pytest.fixture
@@ -126,3 +126,22 @@ def test_local_environment_files_are_never_uploaded() -> None:
 
 def test_the_entrypoint_is_valid_python() -> None:
     compile(demo.ENTRYPOINT, "app.py", "exec")
+
+
+def test_staging_refuses_a_folder_it_did_not_fill(tmp_path: Path) -> None:
+    (tmp_path / "notes.txt").write_text("mine", encoding="utf-8")
+    with pytest.raises(SystemExit, match="did not write"):
+        demo.check_target(tmp_path)
+    for folder in (REPO_ROOT, REPO_ROOT.parent):
+        with pytest.raises(SystemExit, match="empty the repository"):
+            demo.check_target(folder)
+    assert (tmp_path / "notes.txt").exists()
+
+
+def test_staging_reuses_its_own_folder(tmp_path: Path) -> None:
+    demo.check_target(tmp_path / "new")
+    (tmp_path / ".vercel").mkdir()
+    demo.check_target(tmp_path)
+    for name in (*demo.STAGED_MARKERS, "requirements.txt"):
+        (tmp_path / name).write_text("", encoding="utf-8")
+    demo.check_target(tmp_path)

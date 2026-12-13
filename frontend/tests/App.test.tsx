@@ -234,9 +234,26 @@ test('without free models there is no privacy notice', async () => {
   expect(box.getAttribute('aria-describedby')).toBe('vs-query-help');
 });
 
-// The demo's firewall answers its rate limit with a 429 of its own, not in the §6 shape (intent 0002).
+// A cold start keeps /api/meta waiting for seconds, and a search may go out meanwhile (intent 0002).
+test('the privacy notice shows until /api/meta rules free models out', async () => {
+  fakeServer();
+  render(<App />);
+  expect(screen.getByText(/go to free AI models/)).toBeTruthy();
+  await screen.findByText(/24 titles/);
+  expect(screen.queryByText(/go to free AI models/)).toBeNull();
+});
+
+test('the privacy notice stays when /api/meta fails', async () => {
+  fakeServer({ meta: [serverDown] });
+  render(<App />);
+  await screen.findByRole('heading', { name: 'The server is not answering.' });
+  expect(screen.getByText(/go to free AI models/)).toBeTruthy();
+});
+
+// The demo's firewall answers its rate limit with a 429 of its own, not in the §6 shape (intent 0002):
+// the body production sent on 2026-12-13.
 const firewall429: Handler = () =>
-  new Response('<html><body>Too Many Requests</body></html>', { status: 429 });
+  json({ error: { code: '429', message: 'Too Many Requests', id: 'fra1::example' } }, 429);
 
 test("the firewall's rate limit on a search asks to wait a minute", async () => {
   fakeServer({ search: [firewall429] });
