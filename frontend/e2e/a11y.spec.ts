@@ -105,6 +105,19 @@ for (const size of SIZES) {
         await expectAccessible(page, 'follow-up');
       });
 
+      test('the privacy notice of free models passes axe', async ({ page }) => {
+        // The demo's models are free (intent 0002); the offline server's are not, so meta is edited.
+        await page.route('**/api/meta', async (route) => {
+          const response = await route.fetch();
+          const meta = await response.json();
+          const models = { chat: 'vendor/chat:free', embedding: 'vendor/embedding:free' };
+          await route.fulfill({ response, json: { ...meta, models } });
+        });
+        await openApp(page);
+        await expect(page.getByText(/go to free AI models/)).toBeVisible();
+        await expectAccessible(page, 'privacy notice');
+      });
+
       test('the failures pass axe', async ({ page }) => {
         await page.route(
           '**/api/chat',

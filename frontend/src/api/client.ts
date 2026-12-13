@@ -1,7 +1,7 @@
 // The JSON endpoints (spec §6). The chat stream goes through the AI SDK transport instead.
 import type { ErrorDetail, MetaResponse, SearchRequest, SearchResponse } from './gen';
 
-export type ApiErrorCode = ErrorDetail['code'] | 'network' | 'unexpected';
+export type ApiErrorCode = ErrorDetail['code'] | 'network' | 'too_many_requests' | 'unexpected';
 
 /** Every code of spec §6: tsc fails here when the API gains one the page does not know. */
 const CODES: Record<ErrorDetail['code'], true> = {
@@ -43,7 +43,12 @@ function isDetail(value: unknown): value is ErrorDetail {
   return typeof code === 'string' && code in CODES && typeof message === 'string';
 }
 
-/** The error an API answer describes: `{"detail": {"code", "message"}}`, or "unexpected". */
+const TOO_MANY_REQUESTS = 'Too many requests from this connection. Wait a minute, then try again.';
+
+/**
+ * The error an API answer describes: `{"detail": {"code", "message"}}`; "too_many_requests" for a 429
+ * without that shape, which is the rate limit of the demo's firewall (intent 0002); else "unexpected".
+ */
 export function apiError(status: number, body: string, headers?: Headers): ApiError {
   let detail: unknown;
   try {
@@ -58,6 +63,7 @@ export function apiError(status: number, body: string, headers?: Headers): ApiEr
     retryAfter: Number.isFinite(retry) && retry > 0 ? retry : null,
   };
   if (isDetail(detail)) return new ApiError(detail.code, detail.message, details);
+  if (status === 429) return new ApiError('too_many_requests', TOO_MANY_REQUESTS, details);
   return new ApiError('unexpected', `The server answered with status ${status}.`, details);
 }
 

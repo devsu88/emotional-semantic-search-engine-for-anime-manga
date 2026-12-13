@@ -13,6 +13,7 @@ import { type Advisor, type Exchange, exchanges, useAdvisor } from './lib/adviso
 import { picksOf } from './lib/citations';
 import { advisorProblem, indexProblem, type Problem, searchProblem } from './lib/errors';
 import { plural } from './lib/format';
+import { usesFreeModels } from './lib/models';
 import {
   DEFAULT_OPTIONS,
   filterCount,
@@ -223,6 +224,7 @@ export function App() {
             limits={meta?.limits.query ?? null}
             error={queryError}
             inputRef={queryBox}
+            freeModels={meta ? usesFreeModels(meta.models) : false}
           />
           <Examples onPick={pickExample} />
           <Options meta={meta} options={options} onChange={setOptions} error={optionsError} />

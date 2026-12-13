@@ -8,11 +8,13 @@ type Props = {
   limits: readonly [number, number] | null;
   error: string | null;
   inputRef: RefObject<HTMLTextAreaElement | null>;
+  /** A configured model is free, so the box carries the privacy notice (intent 0002). */
+  freeModels: boolean;
 };
 
 const apple = () => /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
-export function SearchForm({ query, onQueryChange, onSearch, limits, error, inputRef }: Props) {
+export function SearchForm({ query, onQueryChange, onSearch, limits, error, inputRef, freeModels }: Props) {
   const submit = (event: FormEvent) => {
     event.preventDefault();
     onSearch();
@@ -23,6 +25,7 @@ export function SearchForm({ query, onQueryChange, onSearch, limits, error, inpu
       onSearch();
     }
   };
+  const describedBy = ['vs-query-help', freeModels && 'vs-query-notice', error && 'vs-query-error'];
   return (
     <form onSubmit={submit} className="flex flex-col gap-2.5 md:gap-3">
       <label
@@ -40,7 +43,7 @@ export function SearchForm({ query, onQueryChange, onSearch, limits, error, inpu
         rows={4}
         maxLength={limits?.[1]}
         aria-invalid={error ? true : undefined}
-        aria-describedby={error ? 'vs-query-help vs-query-error' : 'vs-query-help'}
+        aria-describedby={describedBy.filter(Boolean).join(' ')}
         className="w-full resize-y rounded-none border-3 border-ink bg-panel px-3.5 py-3 font-medium text-[16px] text-ink leading-[1.45] shadow-ink-4 md:px-4 md:py-3.5 md:text-[17px] md:shadow-ink-5"
       />
       <div className="flex items-center justify-between gap-3">
@@ -58,6 +61,12 @@ export function SearchForm({ query, onQueryChange, onSearch, limits, error, inpu
       {error && (
         <p id="vs-query-error" className="font-semibold text-[14px] text-vermilion">
           {error}
+        </p>
+      )}
+      {freeModels && (
+        <p id="vs-query-notice" className="border-ink border-l-3 pl-3 text-[13px] text-ink leading-[1.45]">
+          Searches and questions go to free AI models whose providers may keep them and use them for training.
+          Don't write anything personal.
         </p>
       )}
     </form>

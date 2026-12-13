@@ -48,6 +48,8 @@ export function searchProblem(error: unknown): Problem {
       return { title: 'The search could not start.', detail: busy(error.retryAfter), retry: true };
     case 'upstream_error':
       return { title: 'The search could not start.', detail: 'The embedding provider failed.', retry: true };
+    case 'too_many_requests':
+      return { title: 'The search could not start.', detail: error.message, retry: true };
     case 'network':
       return { title: 'The server is not answering.', detail: 'Check that it is running.', retry: true };
     default:
