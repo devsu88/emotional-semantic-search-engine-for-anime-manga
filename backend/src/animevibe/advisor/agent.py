@@ -38,6 +38,9 @@ SAMPLING: dict[str, Sampling] = {
     # None of its providers on OpenRouter takes temperature or top_p, and Pydantic AI drops them
     # with a warning, as for OpenAI's other reasoning models.
     "openai/gpt-6-luna": Sampling(temperature=None),
+    # The model card's sampling for text is temperature 1.0 and top_p 0.95 (0.6 is for vision).
+    # The advisor of the public demo (intent 0002).
+    "nvidia/nemotron-3.5-super-vl": Sampling(temperature=1.0, top_p=0.95),
 }
 """Sampling by model slug without its variant suffix."""
 

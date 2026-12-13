@@ -53,7 +53,12 @@ def test_model_settings_follow_the_spec() -> None:
 
 
 @pytest.mark.parametrize(
-    "model", ["nvidia/nemotron-3-ultra-550b-a55b:free", "nvidia/nemotron-3-ultra-550b-a55b"]
+    "model",
+    [
+        "nvidia/nemotron-3-ultra-550b-a55b:free",
+        "nvidia/nemotron-3-ultra-550b-a55b",
+        "nvidia/nemotron-3.5-super-vl:free",
+    ],
 )
 def test_nemotron_samples_as_its_model_card_says(model: str) -> None:
     settings = agent.model_settings(model, "allow")
