@@ -5,61 +5,71 @@ import shutil
 import tarfile
 from pathlib import Path
 
-import numpy as np
 import pytest
 
-from animevibe import demo, embeddings, index
+from animevibe import demo, index
 from animevibe.api.middleware import SECURITY_HEADERS
 from animevibe.config import OFFLINE_EMBEDDING_MODEL
 
-TEMPLATE = embeddings.template_version(OFFLINE_EMBEDDING_MODEL)
-
 
 @pytest.fixture
-def archive(built_index: Path, tmp_path: Path) -> Path:
-    """The fixture index packed as the demo ships it, from a copy that an open server has locked."""
+def deploy(built_index: Path, tmp_path: Path) -> Path:
+    """A deploy folder with the fixture index packed as the demo ships it, from a copy that an
+    open server has locked."""
     build = index.current_build(built_index)
     assert build is not None
     copy = tmp_path / "source" / build.name
     shutil.copytree(build, copy)
     (copy / index.IN_USE_FILE).touch()
-    packed = tmp_path / demo.INDEX_ARCHIVE
-    demo.pack_index(copy, packed)
-    return packed
+    folder = tmp_path / "deploy"
+    folder.mkdir()
+    demo.pack_index(copy, folder / demo.INDEX_ARCHIVE, folder / demo.INDEX_VECTORS)
+    return folder
 
 
-def test_the_packed_index_unpacks_whole_and_opens_ready(archive: Path, tmp_path: Path) -> None:
-    with tarfile.open(archive) as tar:
+def unpack(deploy: Path, index_dir: Path) -> None:
+    demo.unpack_index(deploy / demo.INDEX_ARCHIVE, deploy / demo.INDEX_VECTORS, index_dir)
+
+
+def test_the_titles_vectors_ship_as_files_and_the_rest_packed(deploy: Path) -> None:
+    (segment,) = (deploy / demo.INDEX_VECTORS).iterdir()
+    (source,) = (deploy.parent / "source").iterdir()
+    assert segment.name == demo.titles_vectors(source / demo.CHROMA_DATABASE)
+    with tarfile.open(deploy / demo.INDEX_ARCHIVE) as tar:
         names = tar.getnames()
     assert index.CURRENT_LINK in names
-    assert not [name for name in names if name.endswith(index.IN_USE_FILE)]
+    assert not [name for name in names if segment.name in name or name.endswith(index.IN_USE_FILE)]
 
+
+def test_the_packed_index_opens_with_its_vectors_read_only(deploy: Path) -> None:
+    archive, vectors = deploy / demo.INDEX_ARCHIVE, deploy / demo.INDEX_VECTORS
+    titles, written = demo.check_packed(archive, vectors, OFFLINE_EMBEDDING_MODEL)
+    assert titles == 24
+    assert written > 0
+    assert all(os.access(path, os.W_OK) for path in vectors.rglob("*"))  # writable again afterwards
+
+
+def test_the_titles_vectors_are_linked_from_the_bundle(deploy: Path, tmp_path: Path) -> None:
     index_dir = tmp_path / "data" / "index"
-    demo.unpack_index(archive, index_dir)
-    assert (index_dir / index.CURRENT_LINK).is_symlink()
+    unpack(deploy, index_dir)
+    (segment,) = (deploy / demo.INDEX_VECTORS).iterdir()
+    link = index_dir / index.CURRENT_LINK / segment.name
+    assert link.is_symlink()
+    assert link.resolve() == segment.resolve()
     assert not [path for path in index_dir.parent.iterdir() if path.name.startswith(".index-")]
-    opened = index.open_current(index_dir, embedding_model=OFFLINE_EMBEDDING_MODEL, template_version=TEMPLATE)
-    try:
-        assert opened.status is index.IndexStatus.READY
-        assert opened.manifest is not None
-        assert opened.manifest.catalog.titles == 24
-        vector = np.asarray([embeddings.hash_vector("a rainy afternoon")], dtype=np.float32)
-        assert len(opened.query_titles(vector, None, n=3)) == 3
-    finally:
-        opened.close()
 
 
-def test_a_later_start_keeps_the_index_already_unpacked(archive: Path, tmp_path: Path) -> None:
+def test_a_later_start_keeps_the_index_already_unpacked(deploy: Path, tmp_path: Path) -> None:
     index_dir = tmp_path / "index"
-    demo.unpack_index(archive, index_dir)
+    unpack(deploy, index_dir)
     mark = index_dir / "written-by-the-first-start"
     mark.touch()
-    demo.unpack_index(archive, index_dir)
+    unpack(deploy, index_dir)
     assert mark.exists()
 
 
 def test_a_process_that_loses_the_race_keeps_the_winners_index(
-    archive: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    deploy: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     index_dir = tmp_path / "index"
     rename = Path.rename
@@ -71,32 +81,29 @@ def test_a_process_that_loses_the_race_keeps_the_winners_index(
         return rename(self, target)  # fails: the target is there now, and not empty
 
     monkeypatch.setattr(Path, "rename", another_process_wins)
-    demo.unpack_index(archive, index_dir)
+    unpack(deploy, index_dir)
     assert (index_dir / index.CURRENT_LINK).is_symlink()
-    assert {path.name for path in tmp_path.iterdir()} == {demo.INDEX_ARCHIVE, "index", "source"}
+    assert {path.name for path in tmp_path.iterdir()} == {"deploy", "index", "source"}
 
 
-def test_a_failed_unpack_leaves_no_half_index(archive: Path, tmp_path: Path) -> None:
+def test_a_failed_unpack_leaves_no_half_index(deploy: Path, tmp_path: Path) -> None:
     index_dir = tmp_path / "index"
     index_dir.mkdir()
     (index_dir / "something-else").touch()
     with pytest.raises(OSError, match="not empty"):
-        demo.unpack_index(archive, index_dir)
+        unpack(deploy, index_dir)
     assert not (index_dir / index.CURRENT_LINK).exists()
     assert not [path for path in tmp_path.iterdir() if path.name.startswith(".index-")]
 
 
 def test_the_app_starts_from_an_index_unpacked_in_the_writable_folder(
-    archive: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    deploy: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("ANIMEVIBE_OFFLINE", "1")
     monkeypatch.setenv("HOME", os.environ.get("HOME", "/"))  # restored after the test
     monkeypatch.setenv("ANIMEVIBE_DATA_DIR", "restored-after-the-test")
-    root = tmp_path / "deploy"
-    root.mkdir()
-    archive.rename(root / demo.INDEX_ARCHIVE)
     writable = tmp_path / "tmp"
-    app = demo.vercel_app(root=root, writable=writable)
+    app = demo.vercel_app(root=deploy, writable=writable)
     assert app.title == "Vibe Search API"
     assert os.environ["HOME"] == str(writable)
     assert (writable / "data" / "index" / index.CURRENT_LINK / index.MANIFEST_FILE).is_file()
@@ -107,8 +114,14 @@ def test_the_cdn_files_get_the_apps_security_headers() -> None:
     rules = {rule["source"]: rule["headers"] for rule in config["headers"]}
     assert {header["key"]: header["value"] for header in rules["/((?!api/).*)"]} == SECURITY_HEADERS
     assert rules["/assets/(.*)"] == [{"key": "Cache-Control", "value": demo.ASSETS_CACHE}]
+    assert config["framework"] == "fastapi"
     assert config["regions"] == [demo.REGION]
     assert config["functions"] == {"app.py": {"maxDuration": 90, "excludeFiles": "public/**"}}
+
+
+def test_local_environment_files_are_never_uploaded() -> None:
+    patterns = [line for line in demo.UPLOAD_IGNORE.splitlines() if line and not line.startswith("#")]
+    assert patterns == [".env*"]
 
 
 def test_the_entrypoint_is_valid_python() -> None:

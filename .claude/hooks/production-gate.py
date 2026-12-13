@@ -15,7 +15,7 @@ import sys
 
 # `vercel`, `vc`, `npx vercel@…`, and the Makefile's $(VERCEL) once expanded.
 VERCEL = re.compile(r"(?:^|[\s;&|(/])(?:vercel|vc)(?:@[\w.-]+)?\s+([^;&|\n]*)")
-PRODUCTION_FLAG = re.compile(r"(?:^|\s)(?:--prod|--production|--target[ =]production)(?:\s|$)")
+PRODUCTION_FLAG = re.compile(r"(?:^|\s)(?:--prod|--production|--(?:target|environment)[ =]production)(?:\s|$)")
 PRODUCTION_COMMANDS = ("promote", "rollback", "alias", "rolling-release")
 MAKE_TARGET = re.compile(r"\bmake\b[^;&|\n]*\bdemo-(?:release|rollback)\b")
 MCP_TOOL = re.compile(r"^mcp__.*vercel.*__(\w+)$")

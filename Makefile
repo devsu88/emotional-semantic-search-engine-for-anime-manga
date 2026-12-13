@@ -86,8 +86,8 @@ demo-link: ## Link the demo's deploy folder to its Vercel project, once per mach
 demo-stage: build ## Assemble the demo's deploy folder: code, packed index, built frontend
 	cd backend && uv run python -m animevibe.demo ../$(DEMO_DIR)
 
-demo-preview: demo-stage ## Deploy a preview of the demo (ARGS="-e ANIMEVIBE_OFFLINE=1": no key)
-	cd $(DEMO_DIR) && $(VERCEL) deploy $(ARGS)
+demo-preview: demo-stage ## Deploy a preview of the demo (ARGS="--env ANIMEVIBE_OFFLINE=1": no key)
+	cd $(DEMO_DIR) && $(VERCEL) deploy --environment preview $(ARGS)
 
 demo-release: demo-stage ## Deploy the demo to production: the owner authorizes it
 	cd $(DEMO_DIR) && $(VERCEL) deploy --prod $(ARGS)

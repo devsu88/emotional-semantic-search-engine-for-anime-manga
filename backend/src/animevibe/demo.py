@@ -5,8 +5,12 @@ tree. The folder mirrors the repository's layout, so `config.REPO_ROOT` is its r
 Vercel runs its `app.py`, which calls `vercel_app()`.
 
 Chroma writes to its files even to read them, and a function can write only to its temporary
-folder, so every instance unpacks the index there before the app opens it. The index travels
-compacted and compressed: Vercel's Hobby plan uploads at most 100 MB of files from the CLI.
+folder, so every instance unpacks the index there before the app opens it. Only the parts Chroma
+writes go there, its SQLite file and the moods' vectors: a bundle this large has its Python
+dependencies unpacked into the same folder, and the whole index did not fit next to them ("No
+space left on device"). The titles' vectors, which Chroma only reads, stay in the read-only bundle
+and are linked in. The rest travels compacted and compressed, as Vercel's Hobby plan uploads at
+most 100 MB of files from the CLI.
 """
 
 import json
@@ -21,6 +25,7 @@ from contextlib import closing
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 from fastapi import FastAPI
 
 from animevibe import embeddings, index
@@ -30,6 +35,8 @@ from animevibe.config import REPO_ROOT
 
 DEPLOY_DIR = REPO_ROOT / ".vercel-deploy"
 INDEX_ARCHIVE = "index.tar.gz"
+INDEX_VECTORS = "index-vectors"
+"""The titles' vectors, as Chroma wrote them: they stay in the bundle."""
 CHROMA_DATABASE = "chroma.sqlite3"
 """Chroma's SQLite file in a build folder."""
 PYTHON_VERSION = "3.12"
@@ -49,18 +56,39 @@ from animevibe.demo import vercel_app  # noqa: E402
 
 app = vercel_app()
 '''
+UPLOAD_IGNORE = """# Written by `make demo-stage`. The CLI's `vercel link` leaves a token in a local
+# environment file here: never upload one.
+.env*
+"""
 
 
-def pack_index(build: Path, archive: Path) -> None:
-    """Write `build` to `archive` (gzipped tar) as `builds/<name>/` plus a relative `current` link.
+def titles_vectors(database: Path) -> str:
+    """The folder of the titles' vectors in a build: the id of the titles collection's vector
+    segment, read from Chroma's own tables. `check_packed` proves the result opens."""
+    with closing(sqlite3.connect(f"{database.as_uri()}?mode=ro", uri=True)) as connection:
+        row = connection.execute(
+            "SELECT segments.id FROM segments JOIN collections ON segments.collection = collections.id"
+            " WHERE collections.name = ? AND segments.scope = 'VECTOR'",
+            (index.TITLES_COLLECTION,),
+        ).fetchone()
+    if row is None:
+        raise ValueError(f"No vectors of the {index.TITLES_COLLECTION} collection in {database}")
+    return str(row[0])
 
-    The copy is compacted first: the ingest leaves tens of MB of free pages in Chroma's SQLite
-    file. The build's lock file stays out.
+
+def pack_index(build: Path, archive: Path, vectors: Path) -> None:
+    """Pack `build` for the demo: the titles' vectors as files under `vectors`, the rest in
+    `archive` (gzipped tar) as `builds/<name>/` plus a relative `current` link.
+
+    The SQLite file is compacted first: the ingest leaves tens of MB of free pages in it. The
+    build's lock file stays out.
     """
+    segment = titles_vectors(build / CHROMA_DATABASE)
+    shutil.copytree(build / segment, vectors / segment)
     with tempfile.TemporaryDirectory(prefix="animevibe-pack-") as scratch:
         root = Path(scratch)
         copy = root / index.BUILDS_DIR / build.name
-        shutil.copytree(build, copy, ignore=shutil.ignore_patterns(index.IN_USE_FILE))
+        shutil.copytree(build, copy, ignore=shutil.ignore_patterns(index.IN_USE_FILE, segment))
         with closing(sqlite3.connect(copy / CHROMA_DATABASE)) as database:
             database.execute("VACUUM")
         (root / index.CURRENT_LINK).symlink_to(Path(index.BUILDS_DIR) / build.name)
@@ -69,8 +97,9 @@ def pack_index(build: Path, archive: Path) -> None:
             tar.add(root / index.CURRENT_LINK, arcname=index.CURRENT_LINK)
 
 
-def unpack_index(archive: Path, index_dir: Path) -> None:
-    """Unpack `archive` as `index_dir`, unless an earlier start of this instance already did.
+def unpack_index(archive: Path, vectors: Path, index_dir: Path) -> None:
+    """Unpack `archive` as `index_dir` and link the folders under `vectors` into its build, unless
+    an earlier start of this instance already did.
 
     The index appears whole or not at all, even when two processes start together: each unpacks
     into a scratch folder beside `index_dir`, and the first rename wins.
@@ -82,6 +111,9 @@ def unpack_index(archive: Path, index_dir: Path) -> None:
     try:
         with tarfile.open(archive) as tar:
             tar.extractall(scratch, filter="data")
+        (build,) = (scratch / index.BUILDS_DIR).iterdir()
+        for segment in vectors.iterdir():
+            (build / segment.name).symlink_to(segment.resolve(), target_is_directory=True)
         scratch.rename(index_dir)
     except OSError:
         if not (index_dir / index.CURRENT_LINK).exists():
@@ -96,7 +128,7 @@ def vercel_app(root: Path = REPO_ROOT, writable: Path | None = None) -> FastAPI:
     os.environ["HOME"] = str(writable)
     os.environ["ANIMEVIBE_DATA_DIR"] = str(writable / "data")
     settings = load_settings()
-    unpack_index(root / INDEX_ARCHIVE, settings.index_dir)
+    unpack_index(root / INDEX_ARCHIVE, root / INDEX_VECTORS, settings.index_dir)
     return create_app(settings)
 
 
@@ -106,6 +138,7 @@ def vercel_config() -> dict[str, Any]:
     security = [{"key": name, "value": value} for name, value in SECURITY_HEADERS.items()]
     return {
         "$schema": "https://openapi.vercel.sh/vercel.json",
+        "framework": "fastapi",
         "regions": [REGION],
         "functions": {"app.py": {"maxDuration": MAX_DURATION_S, "excludeFiles": "public/**"}},
         "headers": [
@@ -123,24 +156,42 @@ def requirements(project: Path) -> str:
     return subprocess.run(command, cwd=project, check=True, capture_output=True, text=True).stdout  # noqa: S603
 
 
-def check_packed(archive: Path, embedding_model: str) -> int:
-    """Open the packed index the way the demo will; the number of titles it holds."""
+def _set_writable(folder: Path, writable: bool) -> None:
+    for path in [folder, *folder.rglob("*")]:
+        path.chmod((0o755 if path.is_dir() else 0o644) if writable else (0o555 if path.is_dir() else 0o444))
+
+
+def check_packed(archive: Path, vectors: Path, embedding_model: str) -> tuple[int, int]:
+    """Open the packed index the way the demo will, with the vectors read-only as in the bundle,
+    and query both collections. The number of titles, and the bytes the temporary folder takes."""
     with tempfile.TemporaryDirectory(prefix="animevibe-check-") as scratch:
-        index_dir = Path(scratch) / "index"
-        unpack_index(archive, index_dir)
-        template = embeddings.template_version(embedding_model)
-        opened = index.open_current(index_dir, embedding_model=embedding_model, template_version=template)
+        bundled = Path(scratch) / INDEX_VECTORS
+        shutil.copytree(vectors, bundled)
+        _set_writable(bundled, writable=False)
         try:
-            if opened.status is not index.IndexStatus.READY or opened.manifest is None:
-                sys.exit(f"the packed index does not open: {opened.status.value}")
-            return opened.manifest.catalog.titles
+            index_dir = Path(scratch) / "index"
+            unpack_index(archive, bundled, index_dir)
+            template = embeddings.template_version(embedding_model)
+            opened = index.open_current(index_dir, embedding_model=embedding_model, template_version=template)
+            try:
+                if opened.status is not index.IndexStatus.READY or opened.manifest is None:
+                    sys.exit(f"The packed index does not open: {opened.status.value}.")
+                probe = np.ones((1, opened.manifest.vector_size), dtype=np.float32)
+                if not opened.query_titles(probe, None) or not opened.mood_similarities(probe):
+                    sys.exit("The packed index opens but finds nothing.")
+                titles = opened.manifest.catalog.titles
+            finally:
+                opened.close()
+            written = sum(path.stat().st_size for path in index_dir.rglob("*") if not path.is_symlink())
+            return titles, written
         finally:
-            opened.close()
+            _set_writable(bundled, writable=True)
 
 
 def stage(out: Path = DEPLOY_DIR) -> None:
-    """Write the deploy folder: what Vercel uploads, and nothing else (never a .env file or the
-    dataset). The folder's `.vercel/`, the CLI's link to the project, is kept."""
+    """Write the deploy folder: what Vercel uploads, and nothing else (never an environment file
+    or the dataset). The folder's `.vercel/`, the CLI's link to the project, is kept; everything
+    else in it is deleted first, including what the CLI wrote there."""
     settings = load_settings()
     build = index.current_build(settings.index_dir)
     dist = REPO_ROOT / "frontend" / "dist"
@@ -162,17 +213,18 @@ def stage(out: Path = DEPLOY_DIR) -> None:
     shutil.copytree(source / "fixtures", out / "backend" / "fixtures")
     shutil.copytree(dist, out / "public")
     (out / "app.py").write_text(ENTRYPOINT, encoding="utf-8")
+    (out / ".vercelignore").write_text(UPLOAD_IGNORE, encoding="utf-8")
     (out / ".python-version").write_text(f"{PYTHON_VERSION}\n", encoding="utf-8")
     (out / "requirements.txt").write_text(requirements(source), encoding="utf-8")
     (out / "vercel.json").write_text(json.dumps(vercel_config(), indent=2) + "\n", encoding="utf-8")
-    pack_index(build, out / INDEX_ARCHIVE)
-    titles = check_packed(out / INDEX_ARCHIVE, settings.embedding_model)
+    pack_index(build, out / INDEX_ARCHIVE, out / INDEX_VECTORS)
+    titles, written = check_packed(out / INDEX_ARCHIVE, out / INDEX_VECTORS, settings.embedding_model)
     size = sum(
         path.stat().st_size for path in out.rglob("*") if path.is_file() and ".vercel" not in path.parts
     )
-    archive = (out / INDEX_ARCHIVE).stat().st_size
     sys.stdout.write(
-        f"Staged {out}: {size / 1e6:.1f} MB to upload, index {archive / 1e6:.1f} MB with {titles} titles.\n"
+        f"Staged {out}: {size / 1e6:.1f} MB to upload, an index of {titles} titles that takes"
+        f" {written / 1e6:.1f} MB of the function's temporary folder.\n"
     )
 
 
