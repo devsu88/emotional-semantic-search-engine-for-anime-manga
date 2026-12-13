@@ -36,7 +36,8 @@ first README, is the frozen reference: what to build, never how. Per-change arti
   on PATH, so run frontend tools through make or with that PATH.
 - Generated files and lockfiles are not edited by hand (a project hook blocks it).
 - Vercel promotes a project's first deployment to production even without `--prod`; Hobby allows
-  one rate-limit rule; the CLI publishes firewall changes only after the owner approves.
+  one rate-limit rule; the CLI publishes firewall changes only after the owner approves. After
+  `vercel rollback`, `--prod` deploys don't get the address until `vercel promote` undoes it.
 - Free models (`…:free`, like the default embedder) run only on a provider that may train on
   prompts, so `Settings.data_collection_for` sends `allow` for them and `deny` for paid ones.
   OpenRouter caps them at 20 requests a minute. The free 8B embedder took up to a minute a

@@ -29,7 +29,7 @@ in the same commit.
 |---|---|---|
 | §3: the whole index packed, unpacked into `/tmp` | Only what Chroma writes is packed (its SQLite file and the moods' vectors: 22 MB, 53 MB unpacked). The titles' vectors (61 MB) ship as files in `index-vectors/` and are linked in. | The first preview failed with "No space left on device": above Vercel's standard size (469 MB here), the Python dependencies are unpacked into the same `/tmp` at start. Chroma only reads the titles' vectors; `make demo-stage` proves it by opening the packed index with them read-only. |
 | §3: two rate-limit rules, 10 searches and 20 chat requests a minute | One rule: 30 requests a minute per IP to `/api/search` and `/api/chat` together | Hobby allows one active rate-limit rule. |
-| §3: firewall rules set by Claude | Staged by Claude, published by the owner | The CLI refuses to publish a firewall change without a person's approval. |
+| §3: firewall rules set by Claude | Staged by Claude, published once the owner approved it | The CLI publishes a firewall change only after a person approves it, naming the project and a digest of its effects. |
 | §4: `vercel deploy` for previews | `vercel deploy --environment preview` | The project's first deployment, made without `--prod`, went to production (below). |
 | — | `vercel.json` names the `fastapi` preset; the deploy folder gets a `.vercelignore` that leaves out environment files | A project created from the CLI has no preset. `vercel link` writes a token into a `.env.local` in the folder. `make demo-stage` deletes it; the ignore file is a second guard. |
 
@@ -51,5 +51,5 @@ owner's release replaces it.
   Vercel, `/api/meta` READY with 7,543 titles and Nemotron as the advisor, 6.6 s cold and 0.37 s
   warm; a search fails cleanly, 502 `upstream_error`, as it must without a key.
 - Vercel: project `vibe-search` (no Git connection), region `fra1`, `ANIMEVIBE_CHAT_MODEL` set for
-  Production and Preview, the rate-limit rule staged.
+  Production and Preview, the rate-limit rule live since 2026-12-13.
 

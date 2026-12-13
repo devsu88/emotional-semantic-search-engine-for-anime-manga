@@ -204,7 +204,9 @@ index, for anyone with the link. It differs from a local run in three ways:
 Releases run from the owner's machine, because the index never goes through git. They need the
 [Vercel CLI](https://vercel.com/docs/cli) and a built index. `make demo-link` links the deploy
 folder to the project once, `make demo-preview` deploys a preview behind Vercel's login, and
-`make demo-release` and `make demo-rollback` change production. The demo's key lives only in
+`make demo-release` and `make demo-rollback` change production. On Hobby a rollback goes back one
+release only, and it pins the address: later releases don't get it until `vercel promote
+<deployment>`, run in `.vercel-deploy/`, undoes the rollback. The demo's key lives only in
 Vercel, as `OPENROUTER_API_KEY`, with a credit limit. [`demo.py`](backend/src/animevibe/demo.py)
 explains how the index is packed to fit the plan's limits.
 
