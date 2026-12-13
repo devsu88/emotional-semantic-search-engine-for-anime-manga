@@ -32,7 +32,9 @@ in the same commit.
 | §3: firewall rules set by Claude | Staged by Claude, published once the owner approved it | The CLI publishes a firewall change only after a person approves it, naming the project and a digest of its effects. |
 | §4: `vercel deploy` for previews | `vercel deploy --environment preview` | The project's first deployment, made without `--prod`, went to production (below). |
 | §2.2: the notice shown when `/api/meta` reports a free model | Shown until `/api/meta` reports none, and when it fails | The verifier showed a search going out before a cold `/api/meta` (10 s in production) answered; the intent wants the notice before the first search. |
-| §4: the gate asks before `vercel` with `--prod`, promote, rollback or alias, and the two make targets | Also before redeploy, remove, removing the project, a production flag that is quoted or passed through make, and the Vercel tools that pause the project or change its firewall; `test_production_gate.py` holds the cases | The verifier found these ways past the gate. |
+| §4: the gate asks before `vercel` with `--prod`, promote, rollback or alias, and the two make targets | Also before redeploy, remove, removing the project, a production flag that is quoted or passed through make (or set before it), and the Vercel tools that pause the project, change its firewall or attack mode, or publish routes and redirects. It reads line continuations, comments, `bash -lc`, backticks and `$(...)`, and the tools' request bodies; `test_production_gate.py` holds the cases | The verifier and the code review found these ways past the gate. |
+| 0001's query cache (256 query embeddings, by exact text) | Off on the demo: `vercel_app` sets `ANIMEVIBE_QUERY_CACHE=0` | The code review showed that on a server shared by strangers a cache hit (`embed` 0 ms) tells one visitor that another searched the same words. |
+| §3: `maxDuration` 90 s | 300 s, Hobby's maximum | A search on a free embedder may wait 65 s a try, three tries; past the limit Vercel answers with a bare 504 instead of the app's error. |
 | Intent and spec §5: the rollback rehearsed once | Not rehearsed: `make demo-rollback` has never run | The owner dropped the rehearsal on 2026-12-13. |
 | Step 7: a real preview before production | Production directly, checked live | The owner asked for it. The preview with a placeholder key had already opened the real index on Vercel, and production held a broken build that a failed release could not make worse. |
 | — | `vercel.json` names the `fastapi` preset; the deploy folder gets a `.vercelignore` that leaves out environment files | A project created from the CLI has no preset. `vercel link` writes a token into a `.env.local` in the folder. `make demo-stage` deletes it; the ignore file is a second guard. |
@@ -74,4 +76,9 @@ replaced it the same day.
   green. Fixed after its report: the gate's gaps and the notice during a cold start (above); staging
   now refuses a folder it did not fill, which it would have emptied, and takes its paths from
   `config.py`.
+- Code review, 2026-12-13 (REVIEW.md). Fixed: the gate's remaining gaps and the shared query cache
+  (above); staging accepts what `vercel link` leaves on a new machine and a stage that stopped
+  halfway; it refuses a partial index, and checks the index against the embedder the demo runs;
+  the README now counts 30 requests a minute as about 15 searches. Not done: `make eval` for the
+  free advisor, which the owner replaced with a quick test (intent, spec §1).
 

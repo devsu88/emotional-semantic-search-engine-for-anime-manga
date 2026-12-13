@@ -31,7 +31,7 @@ from fastapi import FastAPI
 from animevibe import embeddings, index
 from animevibe.api import create_app, load_settings
 from animevibe.api.middleware import SECURITY_HEADERS
-from animevibe.config import REPO_ROOT
+from animevibe.config import REPO_ROOT, Settings
 
 DEPLOY_DIR = REPO_ROOT / ".vercel-deploy"
 INDEX_ARCHIVE = "index.tar.gz"
@@ -41,8 +41,10 @@ CHROMA_DATABASE = "chroma.sqlite3"
 """Chroma's SQLite file in a build folder."""
 PYTHON_VERSION = "3.12"
 REGION = "fra1"
-MAX_DURATION_S = 90
-"""Above the advisor's 60 s for a whole answer (advisor/agent.py), well below Hobby's 300 s."""
+MAX_DURATION_S = 300
+"""Hobby's maximum. The advisor stops at 60 s (advisor/agent.py), but a search on a free embedder
+may wait FREE_TIMEOUT_S a try, three tries (embeddings.py): past the limit Vercel would answer
+with a bare 504 instead of the app's error."""
 ASSETS_CACHE = "public, max-age=31536000, immutable"
 """For the frontend's files under /assets/, whose names change with their content."""
 ENTRYPOINT = '''"""Vercel's entrypoint for the public demo (intent 0002), written by `make demo-stage`."""
@@ -56,8 +58,13 @@ from animevibe.demo import vercel_app  # noqa: E402
 
 app = vercel_app()
 '''
-STAGED_MARKERS = ("app.py", "vercel.json")
-"""Files that only `stage` writes: a folder holding them was staged before and may be emptied."""
+STAGED_NAMES = frozenset(
+    {"app.py", ".vercelignore", ".python-version", "requirements.txt", "vercel.json", "backend", "public"}
+    | {INDEX_ARCHIVE, INDEX_VECTORS}
+)
+"""What `stage` writes at the top of its folder."""
+LINK_NAMES = frozenset({".vercel", ".gitignore"})
+"""What `vercel link` leaves in the folder, besides a local environment file."""
 UPLOAD_IGNORE = """# Written by `make demo-stage`. The CLI's `vercel link` leaves a token in a local
 # environment file here: never upload one.
 .env*
@@ -125,10 +132,12 @@ def unpack_index(archive: Path, vectors: Path, index_dir: Path) -> None:
 
 
 def vercel_app(root: Path = REPO_ROOT, writable: Path | None = None) -> FastAPI:
-    """The app as Vercel runs it: home and data folders under /tmp, the index unpacked there."""
+    """The app as Vercel runs it: home and data folders under /tmp, the index unpacked there, and
+    no query cache shared between visitors."""
     writable = writable or Path(tempfile.gettempdir()) / "animevibe"
     os.environ["HOME"] = str(writable)
     os.environ["ANIMEVIBE_DATA_DIR"] = str(writable / "data")
+    os.environ["ANIMEVIBE_QUERY_CACHE"] = "0"
     settings = load_settings()
     unpack_index(root / INDEX_ARCHIVE, root / INDEX_VECTORS, settings.index_dir)
     return create_app(settings)
@@ -177,7 +186,11 @@ def check_packed(archive: Path, vectors: Path, embedding_model: str) -> tuple[in
             opened = index.open_current(index_dir, embedding_model=embedding_model, template_version=template)
             try:
                 if opened.status is not index.IndexStatus.READY or opened.manifest is None:
-                    sys.exit(f"The packed index does not open: {opened.status.value}.")
+                    sys.exit(f"The packed index does not open with {embedding_model}: {opened.status.value}.")
+                if opened.manifest.partial:
+                    sys.exit(
+                        "The index is partial (make ingest with --limit): the demo needs the whole catalog."
+                    )
                 probe = np.ones((1, opened.manifest.vector_size), dtype=np.float32)
                 if not opened.query_titles(probe, None) or not opened.mood_similarities(probe):
                     sys.exit("The packed index opens but finds nothing.")
@@ -191,14 +204,19 @@ def check_packed(archive: Path, vectors: Path, embedding_model: str) -> tuple[in
 
 
 def check_target(out: Path) -> None:
-    """Staging empties its folder first, so refuse any folder it did not fill: the repository or a
-    folder above it, a git checkout, or a folder with other files (`python -m animevibe.demo ..`)."""
+    """Staging empties its folder first, so refuse a folder that holds anything neither staging nor
+    `vercel link` wrote: the repository or a folder above it, a git checkout, or a folder with other
+    files (`python -m animevibe.demo ..`). A stage that stopped halfway leaves a folder it accepts."""
     out = out.resolve()
     if out == REPO_ROOT or out in REPO_ROOT.parents or (out / ".git").exists():
         sys.exit(f"Refusing to stage into {out}: it would empty the repository.")
-    others = [child for child in out.iterdir() if child.name != ".vercel"] if out.is_dir() else []
-    if others and not all((out / name).is_file() for name in STAGED_MARKERS):
-        sys.exit(f"Refusing to stage into {out}: it holds files that `make demo-stage` did not write.")
+    foreign = sorted(
+        child.name
+        for child in (out.iterdir() if out.is_dir() else [])
+        if child.name not in STAGED_NAMES | LINK_NAMES and not child.name.startswith(".env")
+    )
+    if foreign:
+        sys.exit(f"Refusing to stage into {out}: `make demo-stage` did not write {', '.join(foreign[:3])}.")
 
 
 def stage(out: Path = DEPLOY_DIR) -> None:
@@ -233,7 +251,9 @@ def stage(out: Path = DEPLOY_DIR) -> None:
     (out / "requirements.txt").write_text(requirements(source), encoding="utf-8")
     (out / "vercel.json").write_text(json.dumps(vercel_config(), indent=2) + "\n", encoding="utf-8")
     pack_index(build, out / INDEX_ARCHIVE, out / INDEX_VECTORS)
-    titles, written = check_packed(out / INDEX_ARCHIVE, out / INDEX_VECTORS, settings.embedding_model)
+    # Vercel sets only ANIMEVIBE_CHAT_MODEL, so the demo embeds its queries with the default model.
+    demo_embedder = Settings.model_fields["embedding_model"].default
+    titles, written = check_packed(out / INDEX_ARCHIVE, out / INDEX_VECTORS, demo_embedder)
     size = sum(
         path.stat().st_size for path in out.rglob("*") if path.is_file() and ".vercel" not in path.parts
     )

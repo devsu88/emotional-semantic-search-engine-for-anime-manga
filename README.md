@@ -197,7 +197,8 @@ index, for anyone with the link. It differs from a local run in three ways:
   ([spec](intent/0002-vercel-demo/spec.md), section 1).
 - **Shared caps.** OpenRouter allows a free model 20 requests a minute, and the account 1,000 a
   day, for all visitors together; past them, the page says that OpenRouter is rate-limiting. Each
-  IP may also send 30 searches and questions a minute.
+  IP may also send 30 requests a minute to search and the advisor together: about 15 searches,
+  since each one also asks the advisor.
 - **Cold starts.** The first request after a quiet spell takes 6 to 10 seconds, while the function
   starts and unpacks the index.
 

@@ -1,5 +1,6 @@
 """The public demo's packaging for Vercel (intent 0002): the packed index and the generated config."""
 
+import json
 import os
 import shutil
 import tarfile
@@ -7,7 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from animevibe import demo, index
+from animevibe import demo, embeddings, index
+from animevibe.api import load_settings
 from animevibe.api.middleware import SECURITY_HEADERS
 from animevibe.config import OFFLINE_EMBEDDING_MODEL, REPO_ROOT
 
@@ -102,10 +104,12 @@ def test_the_app_starts_from_an_index_unpacked_in_the_writable_folder(
     monkeypatch.setenv("ANIMEVIBE_OFFLINE", "1")
     monkeypatch.setenv("HOME", os.environ.get("HOME", "/"))  # restored after the test
     monkeypatch.setenv("ANIMEVIBE_DATA_DIR", "restored-after-the-test")
+    monkeypatch.setenv("ANIMEVIBE_QUERY_CACHE", "1")
     writable = tmp_path / "tmp"
     app = demo.vercel_app(root=deploy, writable=writable)
     assert app.title == "Vibe Search API"
     assert os.environ["HOME"] == str(writable)
+    assert load_settings().query_cache is False
     assert (writable / "data" / "index" / index.CURRENT_LINK / index.MANIFEST_FILE).is_file()
 
 
@@ -116,7 +120,10 @@ def test_the_cdn_files_get_the_apps_security_headers() -> None:
     assert rules["/assets/(.*)"] == [{"key": "Cache-Control", "value": demo.ASSETS_CACHE}]
     assert config["framework"] == "fastapi"
     assert config["regions"] == [demo.REGION]
-    assert config["functions"] == {"app.py": {"maxDuration": 90, "excludeFiles": "public/**"}}
+    assert config["functions"] == {
+        "app.py": {"maxDuration": demo.MAX_DURATION_S, "excludeFiles": "public/**"}
+    }
+    assert demo.MAX_DURATION_S > 3 * embeddings.FREE_TIMEOUT_S
 
 
 def test_local_environment_files_are_never_uploaded() -> None:
@@ -138,10 +145,30 @@ def test_staging_refuses_a_folder_it_did_not_fill(tmp_path: Path) -> None:
     assert (tmp_path / "notes.txt").exists()
 
 
-def test_staging_reuses_its_own_folder(tmp_path: Path) -> None:
+def test_staging_reuses_its_own_folder_and_a_fresh_link(tmp_path: Path) -> None:
     demo.check_target(tmp_path / "new")
+    # What `vercel link` leaves on a new machine, before the first stage.
     (tmp_path / ".vercel").mkdir()
-    demo.check_target(tmp_path)
-    for name in (*demo.STAGED_MARKERS, "requirements.txt"):
+    for name in (".gitignore", ".env.local"):
         (tmp_path / name).write_text("", encoding="utf-8")
     demo.check_target(tmp_path)
+    # A stage that stopped halfway, then a whole one.
+    (tmp_path / "backend").mkdir()
+    demo.check_target(tmp_path)
+    for name in demo.STAGED_NAMES - {"backend"}:
+        (tmp_path / name).write_text("", encoding="utf-8")
+    demo.check_target(tmp_path)
+
+
+def test_a_partial_index_is_never_shipped(built_index: Path, tmp_path: Path) -> None:
+    build = index.current_build(built_index)
+    assert build is not None
+    copy = tmp_path / "source" / build.name
+    shutil.copytree(build, copy)
+    manifest = json.loads((copy / index.MANIFEST_FILE).read_text(encoding="utf-8"))
+    (copy / index.MANIFEST_FILE).write_text(json.dumps({**manifest, "limit": 10}), encoding="utf-8")
+    folder = tmp_path / "deploy"
+    folder.mkdir()
+    demo.pack_index(copy, folder / demo.INDEX_ARCHIVE, folder / demo.INDEX_VECTORS)
+    with pytest.raises(SystemExit, match="partial"):
+        demo.check_packed(folder / demo.INDEX_ARCHIVE, folder / demo.INDEX_VECTORS, OFFLINE_EMBEDDING_MODEL)

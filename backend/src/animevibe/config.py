@@ -56,6 +56,11 @@ class Settings(BaseSettings):
     chat_model: str = "openai/gpt-6-luna"
     embedding_model: str = "nvidia/nemotron-3.5-embed-1b:free"
     judge_model: str = "anthropic/claude-haiku-5.5"
+
+    query_cache: bool = True
+    """Keep the embeddings of recent queries in memory, by their exact text. The public demo turns
+    it off: on a server shared by strangers, a fast answer would tell one visitor that another
+    searched the same words (intent 0002)."""
     """Only used by the evals. Not of the advisor's family, so it does not grade its own kind."""
     data_collection: DataCollection | None = None
     """OpenRouter's provider data policy (spec NFR-4, C-13). Unset: "deny" for paid models and

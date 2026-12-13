@@ -6,10 +6,12 @@ address serves needs the owner, so the hook makes Claude Code ask before it runs
 - a Vercel CLI command that deploys to production, redeploys, promotes, rolls back, moves an alias,
   or removes deployments or the project;
 - `make demo-release`, `make demo-rollback`, and any make command that passes a production flag;
-- the Vercel MCP tools that do the same, pause the project or change its firewall.
-It only asks, and never reads files. A command it cannot parse is judged by its words, leaning
-towards asking. If the hook itself fails it exits 2, which blocks the call. Kept compatible with
-Python 3.8.
+- the Vercel MCP tools that do the same, pause the project, change its firewall or its attack
+  mode, or publish routes and redirects.
+It reads line continuations, ignores comments, and looks inside `bash -c`, `eval`, backticks and
+`$(...)`. It only asks, and never reads files. A command it cannot parse is judged by its words,
+leaning towards asking. If the hook itself fails it exits 2, which blocks the call. Kept compatible
+with Python 3.8.
 """
 
 import json
@@ -25,6 +27,9 @@ READ_ONLY = ("ls", "list", "logs", "inspect", "curl", "httpstat", "whoami", "hel
 VALUED_OPTIONS = ("--cwd", "--scope", "-S", "--token", "-t", "--team", "-T", "--local-config", "-A", "--global-config", "-Q")
 MAKE_TARGETS = ("demo-release", "demo-rollback")
 SHELLS = ("bash", "sh", "zsh", "dash")
+SHELL_COMMAND = re.compile(r"^-[A-Za-z]*c[A-Za-z]*$")  # -c, -lc, -euxc
+ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
+SUBSTITUTION = re.compile(r"`([^`]*)`|\$\(([^()]*)\)")
 OPERATOR = re.compile(r"^[;&|()<>]+$")
 PRODUCTION_FLAG = re.compile(r"^--prod(?:uction)?(?:=|$)|^--(?:target|environment)=production$")
 RAW_PROGRAM = re.compile(r"\b(?:vercel|vc|make)\b")
@@ -32,14 +37,18 @@ RAW_RISK = re.compile(r"--prod|production|\b(?:promote|rollback|alias|rolling-re
 MCP_TOOL = re.compile(r"^mcp__.*vercel.*__(\w+)$")
 MCP_PRODUCTION = re.compile(
     r"promote|rollback|alias|rolling_release|redeploy|pause_project|delete_project|delete_deployment"
-    r"|remove_deployment|(?:update|put)_firewall_config"
+    r"|remove_deployment|(?:update|put)_firewall_config|attack_challenge_mode"
 )
+MCP_PUBLISH = ("promote", "restore")  # what update_route_versions and update_bulk_redirect_version do
 
 
 def simple_commands(command):
-    """The words of each simple command: operators split them, as do line breaks."""
-    lexer = shlex.shlex(command.replace("\n", " ; "), posix=True, punctuation_chars=True)
+    """The words of each simple command: operators split them, as do line breaks. A backslash at a
+    line's end continues it, and `#` starts no comment, so the gate reads a comment's words too."""
+    text = command.replace("\\\n", "").replace("\n", " ; ")
+    lexer = shlex.shlex(text, posix=True, punctuation_chars=True)
     lexer.whitespace_split = True
+    lexer.commenters = ""
     commands, words = [], []
     for token in lexer:
         if OPERATOR.match(token):
@@ -98,9 +107,12 @@ def command_reason(words):
         if name in ("vercel", "vc"):
             return vercel_reason(args)
         if name in ("make", "gmake"):
-            return make_reason(args)
-        if name in SHELLS and "-c" in args[:-1]:
-            return production_command(args[args.index("-c") + 1])
+            # Variables set before make reach it too: `ARGS=--prod make demo-preview`.
+            return make_reason([word for word in words[:index] if ASSIGNMENT.match(word)] + args)
+        if name in SHELLS:
+            for position, arg in enumerate(args[:-1]):
+                if SHELL_COMMAND.match(arg):
+                    return production_command(args[position + 1])
         if name == "eval":
             return production_command(" ".join(args))
     return None
@@ -108,6 +120,11 @@ def command_reason(words):
 
 def production_command(command):
     """Why `command` would change production, or None."""
+    for match in SUBSTITUTION.finditer(command):
+        inner = match.group(1) if match.group(1) is not None else match.group(2)
+        reason = production_command(inner)
+        if reason:
+            return reason
     try:
         commands = simple_commands(command)
     except ValueError:  # unbalanced quotes: judge the words
@@ -128,8 +145,19 @@ def production_tool(name, arguments):
     action = match.group(1)
     if MCP_PRODUCTION.search(action):
         return "the Vercel tool %s changes production" % action
-    if str(arguments.get("target", "")).lower() == "production":
-        return "the Vercel tool %s targets production" % action
+    # The tools take their choices at the top or, like create_deployment, inside requestBody.
+    for body in (arguments, arguments.get("requestBody")):
+        if isinstance(body, str):
+            try:
+                body = json.loads(body)
+            except ValueError:
+                body = None
+        if not isinstance(body, dict):
+            continue
+        if str(body.get("target", "")).lower() == "production":
+            return "the Vercel tool %s targets production" % action
+        if str(body.get("action", "")).lower() in MCP_PUBLISH:
+            return "the Vercel tool %s publishes to production" % action
     return None
 
 

@@ -41,6 +41,16 @@ ASKS = [
     'make demo-preview ARGS="--target production"',
     'make demo-preview VERCEL="vercel --prod"',
     "bash -c 'vercel deploy --prod'",
+    "bash -lc 'vercel deploy --prod'",
+    "sh -ec 'vercel promote https://x.vercel.app'",
+    "echo `vercel deploy --prod`",
+    'echo "$(vercel promote dpl_1)"',
+    "ARGS=--prod make demo-preview",
+    "# release the demo\nvercel deploy --prod",
+    "vercel deploy --yes \\\n  --prod",
+    "vercel \\\n  promote https://x.vercel.app",
+    "make demo-preview \\\n  ARGS=--prod",
+    "curl -s https://vibe-search-nine.vercel.app/#top && vercel promote dpl_1",
     "echo 'unbalanced && vercel deploy --prod",
 ]
 
@@ -80,14 +90,39 @@ def test_previews_and_reads_pass(command: str) -> None:
         ("mcp__plugin_vercel_vercel__request_rollback", {}, True),
         ("mcp__plugin_vercel_vercel__pause_project", {}, True),
         ("mcp__plugin_vercel_vercel__update_firewall_config", {}, True),
+        ("mcp__plugin_vercel_vercel__update_attack_challenge_mode", {}, True),
         ("mcp__plugin_vercel_vercel__create_deployment", {"target": "production"}, True),
-        ("mcp__plugin_vercel_vercel__create_deployment", {"target": "preview"}, False),
+        (
+            "mcp__plugin_vercel_vercel__create_deployment",
+            {"requestBody": {"name": "vibe-search", "deploymentId": "dpl_1", "target": "production"}},
+            True,
+        ),
+        (
+            "mcp__plugin_vercel_vercel__create_deployment",
+            {"requestBody": {"name": "vibe-search", "deploymentId": "dpl_1", "target": "preview"}},
+            False,
+        ),
+        (
+            "mcp__plugin_vercel_vercel__update_route_versions",
+            {"requestBody": {"id": "v1", "action": "promote"}},
+            True,
+        ),
+        (
+            "mcp__plugin_vercel_vercel__update_bulk_redirect_version",
+            {"requestBody": {"action": "restore"}},
+            True,
+        ),
+        (
+            "mcp__plugin_vercel_vercel__update_route_versions",
+            {"requestBody": {"id": "v1", "action": "discard"}},
+            False,
+        ),
         ("mcp__plugin_vercel_vercel__get_firewall_config", {}, False),
         ("mcp__plugin_vercel_vercel__list_deployments", {}, False),
         ("mcp__other__request_promote", {}, False),
     ],
 )
-def test_vercel_tools(tool: str, arguments: dict[str, str], asks: bool) -> None:
+def test_vercel_tools(tool: str, arguments: dict[str, object], asks: bool) -> None:
     assert bool(gate.production_tool(tool, arguments)) is asks
 
 
