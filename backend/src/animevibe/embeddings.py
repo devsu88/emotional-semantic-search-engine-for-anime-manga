@@ -170,11 +170,11 @@ class _LRU:
 
 
 class _BaseEmbedder:
-    def __init__(self, model: str) -> None:
+    def __init__(self, model: str, *, query_cache: bool = True) -> None:
         self._model = model
         self.template = template_for(model)
         self.template_version = template_version(model)
-        self.query_cache = _LRU(QUERY_CACHE_SIZE)
+        self.query_cache = _LRU(QUERY_CACHE_SIZE if query_cache else 0)
 
     @property
     def model(self) -> str:
@@ -274,8 +274,9 @@ class OpenRouterEmbedder(_BaseEmbedder):
         max_retries: int,
         data_collection: DataCollection = "deny",
         http_client: httpx2.AsyncClient | None = None,
+        query_cache: bool = True,
     ) -> None:
-        super().__init__(model)
+        super().__init__(model, query_cache=query_cache)
         self.data_collection = data_collection
         self.pacer = Pacer(60.0 / FREE_REQUESTS_PER_MINUTE) if is_free(model) else None
         self._client = openai.AsyncOpenAI(
@@ -352,8 +353,8 @@ def hash_vector(text: str) -> list[float]:
 class HashingEmbedder(_BaseEmbedder):
     """Deterministic and local: shared words make texts similar. For tests and offline mode only."""
 
-    def __init__(self) -> None:
-        super().__init__(OFFLINE_EMBEDDING_MODEL)
+    def __init__(self, *, query_cache: bool = True) -> None:
+        super().__init__(OFFLINE_EMBEDDING_MODEL, query_cache=query_cache)
 
     async def _embed(self, texts: list[str], input_type: InputType) -> EmbedResult:
         tokens = sum(len(_TOKEN.findall(text)) for text in texts)
@@ -364,11 +365,12 @@ class HashingEmbedder(_BaseEmbedder):
 def make_embedder(settings: Settings, *, max_retries: int) -> Embedder:
     """The embedder for the active model: OpenRouter online, the hashing embedder offline."""
     if settings.offline:
-        return HashingEmbedder()
+        return HashingEmbedder(query_cache=settings.query_cache)
     return OpenRouterEmbedder(
         settings.embedding_model,
         api_key=settings.api_key(),
         base_url=settings.openrouter_base_url,
         max_retries=max_retries,
         data_collection=settings.data_collection_for(settings.embedding_model),
+        query_cache=settings.query_cache,
     )

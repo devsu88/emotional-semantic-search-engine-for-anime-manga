@@ -8,6 +8,10 @@
 # Eval runs: full answers may quote MyAnimeList text (metrics go in backend/evals/results/).
 /backend/evals/runs/
 
+# The demo's deploy folder (make demo-stage) and the Vercel CLI's project links.
+/.vercel-deploy/
+.vercel/
+
 # Python
 __pycache__/
 *.py[cod]

@@ -216,6 +216,66 @@ test('a missing index shows the command that builds it', async () => {
   expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
 });
 
+test('a free model puts the privacy notice under the search box', async () => {
+  fakeServer({ meta: [() => json({ ...META, models: { ...META.models, embedding: 'vendor/embed:free' } })] });
+  render(<App />);
+  const notice = await screen.findByText(/go to free AI models/);
+  expect(notice.id).toBe('vs-query-notice');
+  const box = screen.getByLabelText('What do you feel like watching?');
+  expect(box.getAttribute('aria-describedby')).toBe('vs-query-help vs-query-notice');
+});
+
+test('without free models there is no privacy notice', async () => {
+  fakeServer();
+  render(<App />);
+  await screen.findByText(/24 titles/);
+  expect(screen.queryByText(/go to free AI models/)).toBeNull();
+  const box = screen.getByLabelText('What do you feel like watching?');
+  expect(box.getAttribute('aria-describedby')).toBe('vs-query-help');
+});
+
+// A cold start keeps /api/meta waiting for seconds, and a search may go out meanwhile (intent 0002).
+test('the privacy notice shows until /api/meta rules free models out', async () => {
+  fakeServer();
+  render(<App />);
+  expect(screen.getByText(/go to free AI models/)).toBeTruthy();
+  await screen.findByText(/24 titles/);
+  expect(screen.queryByText(/go to free AI models/)).toBeNull();
+});
+
+test('the privacy notice stays when /api/meta fails', async () => {
+  fakeServer({ meta: [serverDown] });
+  render(<App />);
+  await screen.findByRole('heading', { name: 'The server is not answering.' });
+  expect(screen.getByText(/go to free AI models/)).toBeTruthy();
+});
+
+// The demo's firewall answers its rate limit with a 429 of its own, not in the §6 shape (intent 0002):
+// the body production sent on 2026-12-13.
+const firewall429: Handler = () =>
+  json({ error: { code: '429', message: 'Too Many Requests', id: 'fra1::example' } }, 429);
+
+test("the firewall's rate limit on a search asks to wait a minute", async () => {
+  fakeServer({ search: [firewall429] });
+  render(<App />);
+  await searchFor('something cozy');
+  expect(await screen.findByRole('heading', { name: 'The search could not start.' })).toBeTruthy();
+  expect(
+    screen.getByText('Too many requests from this connection. Wait a minute, then try again.'),
+  ).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+});
+
+test("the firewall's rate limit on the advisor keeps the panels and asks to wait a minute", async () => {
+  fakeServer({ chat: [firewall429] });
+  render(<App />);
+  await searchFor('something cozy');
+  // Twice: in the advisor's balloon and in the status region.
+  expect(await screen.findAllByText(/Too many requests from this connection/)).toHaveLength(2);
+  expect(panels()).toHaveLength(10);
+  expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
+});
+
 const serverDown: Handler = () => {
   throw new TypeError('Failed to fetch');
 };

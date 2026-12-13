@@ -38,7 +38,8 @@ class FrontendMount(Mount):
         return super().matches(scope)
 
 
-def _load_settings() -> Settings:
+def load_settings() -> Settings:
+    """The settings from the environment, or exit with the reasons they are not valid."""
     try:
         return Settings()
     except ValidationError as exc:
@@ -53,7 +54,7 @@ def create_app(
 
     `embedder` and `chat_model` replace the configured ones (tests use them to fake the provider).
     """
-    settings = settings or _load_settings()
+    settings = settings or load_settings()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncGenerator[None]:

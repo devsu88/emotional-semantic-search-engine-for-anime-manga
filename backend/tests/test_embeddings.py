@@ -325,6 +325,24 @@ async def test_repeated_queries_come_from_the_cache() -> None:
     assert embedder.query_cache.size == embeddings.QUERY_CACHE_SIZE
 
 
+async def test_without_the_cache_every_query_asks_the_model() -> None:
+    fake = FakeOpenRouter()
+    embedder = OpenRouterEmbedder(
+        "google/gemini-embedding-2",
+        api_key="test-key",
+        base_url="https://openrouter.test/api/v1",
+        max_retries=0,
+        http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(fake)),
+        query_cache=False,
+    )
+    first = await embedder.embed_query("a cozy show")
+    again = await embedder.embed_query("a cozy show")
+    assert len(fake.bodies) == 2
+    assert not first.cached
+    assert not again.cached
+    assert len(embedder.query_cache) == 0
+
+
 def test_lru_evicts_the_least_recently_used() -> None:
     cache = embeddings._LRU(2)
     one = np.ones((1, 1), dtype=np.float32)

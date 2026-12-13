@@ -12,11 +12,15 @@ export PATH := $(NVM_NODE_BIN):$(PATH)
 endif
 
 PORT ?= 8000
+# The public demo on Vercel (intent 0002): its deploy folder, and the CLI (npm install -g vercel).
+DEMO_DIR := .vercel-deploy
+VERCEL ?= vercel
 
-.PHONY: help setup node-ok lint format typecheck test build types types-check check e2e ingest eval serve run
+.PHONY: help setup node-ok lint format typecheck test build types types-check check e2e ingest eval serve run \
+	demo-link demo-stage demo-preview demo-release demo-rollback
 
 help: ## List the targets
-	@grep -E '^[a-z-]+:.*## ' Makefile | awk 'BEGIN {FS = ":.*## "} {printf "  %-12s %s\n", $$1, $$2}'
+	@grep -E '^[a-z-]+:.*## ' Makefile | awk 'BEGIN {FS = ":.*## "} {printf "  %-14s %s\n", $$1, $$2}'
 
 setup: node-ok ## Install backend and frontend dependencies from the lockfiles
 	cd backend && uv sync --frozen
@@ -75,3 +79,18 @@ serve: ## Start the server on 127.0.0.1:$(PORT) with the last frontend build (AN
 
 run: build ## Build the frontend, then serve the app on http://127.0.0.1:$(PORT)
 	@$(MAKE) --no-print-directory serve
+
+demo-link: ## Link the demo's deploy folder to its Vercel project, once per machine
+	mkdir -p $(DEMO_DIR) && cd $(DEMO_DIR) && $(VERCEL) link --yes --project vibe-search
+
+demo-stage: build ## Assemble the demo's deploy folder: code, packed index, built frontend
+	cd backend && uv run python -m animevibe.demo ../$(DEMO_DIR)
+
+demo-preview: demo-stage ## Deploy a preview of the demo (ARGS="--env ANIMEVIBE_OFFLINE=1": no key)
+	cd $(DEMO_DIR) && $(VERCEL) deploy --environment preview $(ARGS)
+
+demo-release: demo-stage ## Deploy the demo to production: the owner authorizes it
+	cd $(DEMO_DIR) && $(VERCEL) deploy --prod $(ARGS)
+
+demo-rollback: ## Put the demo's previous production deployment back: the owner authorizes it
+	cd $(DEMO_DIR) && $(VERCEL) rollback $(ARGS)
