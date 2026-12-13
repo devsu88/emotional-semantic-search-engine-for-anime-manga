@@ -198,7 +198,7 @@ index, for anyone with the link. It differs from a local run in three ways:
 - **Shared caps.** OpenRouter allows a free model 20 requests a minute, and the account 1,000 a
   day, for all visitors together; past them, the page says that OpenRouter is rate-limiting. Each
   IP may also send 30 searches and questions a minute.
-- **Cold starts.** The first request after a quiet spell takes about 6 seconds, while the function
+- **Cold starts.** The first request after a quiet spell takes 6 to 10 seconds, while the function
   starts and unpacks the index.
 
 Releases run from the owner's machine, because the index never goes through git. They need the

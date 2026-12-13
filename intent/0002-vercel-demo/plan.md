@@ -1,6 +1,7 @@
 # Plan: public demo of Vibe Search on Vercel
 
-Status: **in progress**: steps 1 to 6 done on 2026-12-13; 7 to 9 wait for the owner.
+Status: **live** at https://vibe-search-nine.vercel.app since 2026-12-13. Steps 1 to 9 done except
+the rollback rehearsal of step 8, which waits for the owner's go-ahead.
 Author: Claude. Source: spec.md (same folder). Branch `feat/0002-vercel-demo`, one commit per step,
 named `build: <step> (0002)`; `make check` green before each. A departure from this plan updates it
 in the same commit.
@@ -31,16 +32,17 @@ in the same commit.
 | §3: two rate-limit rules, 10 searches and 20 chat requests a minute | One rule: 30 requests a minute per IP to `/api/search` and `/api/chat` together | Hobby allows one active rate-limit rule. |
 | §3: firewall rules set by Claude | Staged by Claude, published once the owner approved it | The CLI publishes a firewall change only after a person approves it, naming the project and a digest of its effects. |
 | §4: `vercel deploy` for previews | `vercel deploy --environment preview` | The project's first deployment, made without `--prod`, went to production (below). |
+| Step 7: a real preview before production | Production directly, checked live | The owner asked for it. The preview with a placeholder key had already opened the real index on Vercel, and production held a broken build that a failed release could not make worse. |
 | — | `vercel.json` names the `fastapi` preset; the deploy folder gets a `.vercelignore` that leaves out environment files | A project created from the CLI has no preset. `vercel link` writes a token into a `.env.local` in the folder. `make demo-stage` deletes it; the ignore file is a second guard. |
 
 **Incident, 2026-12-13.** The first deploy of the new project, an offline check run as
 `vercel deploy` without `--prod`, became the production deployment: Vercel promotes a project's
 first deployment. It served the invented catalog, and its API failed (the `/tmp` problem above), at
 `vibe-search-nine.vercel.app`. That address was never shared. It is the production gate's first
-miss: the hook looks for production flags, and this command had none. It stays as it is until the
-owner's release replaces it.
+miss: the hook looks for production flags, and this command had none. The owner's release
+replaced it the same day.
 
-## Results so far
+## Results
 - `make check` and `make e2e` green (e2e: 51 passed, the privacy notice in 4 axe states).
 - `make demo-stage`: 87.0 MB to upload; the packed index opens READY with 7,543 titles, its vectors
   read-only, and takes 52.8 MB of `/tmp`.
@@ -51,5 +53,19 @@ owner's release replaces it.
   Vercel, `/api/meta` READY with 7,543 titles and Nemotron as the advisor, 6.6 s cold and 0.37 s
   warm; a search fails cleanly, 502 `upstream_error`, as it must without a key.
 - Vercel: project `vibe-search` (no Git connection), region `fra1`, `ANIMEVIBE_CHAT_MODEL` set for
-  Production and Preview, the rate-limit rule live since 2026-12-13.
+  Production and Preview, the rate-limit rule live since 2026-12-13. The owner added the demo's
+  `OPENROUTER_API_KEY` for Production and Preview.
+- Production, 2026-12-13, after `make demo-release`:
+  - `/api/meta` READY with 7,543 titles: 10.2 s for the first request after the release, 0.40 s
+    after it.
+  - A search in 1.8 s (10 results, mood cozy; on the server 0.5 s to embed, 0.9 s to query).
+  - An answer streamed in 3.0 s to `[DONE]`, finish `stop`, citing three titles, all among the
+    panels.
+  - The page from the CDN with its CSP, HSTS, `no-referrer` and `nosniff`.
+  - In Chrome: the free-model notice under the search box, ten panels in 0.95 s, the advisor
+    done in 5.2 s with three PICK stamps, 10 posters of 10, no CSP violations, console errors
+    or failed requests.
+  - The rate-limit rule let 30 model requests through in the minute and answered the 31st with
+    Vercel's JSON 429 (`x-vercel-mitigated: deny`); the page's tests cover that answer.
+  - The logs of those ten minutes: info only, no warnings or errors.
 
